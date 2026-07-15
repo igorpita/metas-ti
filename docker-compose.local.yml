@@ -9,8 +9,9 @@ services:
       - FLASK_ENV=development
       - FLASK_DEBUG=1
       - DATA_DIR=/app/data
+      - PORT=5000
     volumes:
-      # Mount source code for development
+      # Mount source code for hot-reload
       - .:/app
       # Persistent database
       - metas_data:/app/data
