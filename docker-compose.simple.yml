@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  metas-ti:
+    image: metas-ti:v1.0
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - FLASK_DEBUG=0
+    volumes:
+      - metas_db:/app/data
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+    networks:
+      - metas-network
+
+volumes:
+  metas_db:
+    driver: local
+
+networks:
+  metas-network:
+    driver: overlay

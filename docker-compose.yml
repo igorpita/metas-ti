@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   metas-ti:
-    image: metas-ti:latest
+    image: metas-ti:v1.0
     ports:
       - "5000:5000"
     environment:
@@ -12,10 +12,11 @@ services:
       # Persistent database volume
       - metas_db:/app/data
     deploy:
-      replicas: 2
-      placement:
-        constraints:
-          - node.role == worker
+      replicas: 1
+      # Remova constraints se tiver apenas manager ou mix de nós
+      # placement:
+      #   constraints:
+      #     - node.role == worker
       update_config:
         parallelism: 1
         delay: 10s
@@ -24,18 +25,16 @@ services:
         delay: 5s
         max_attempts: 3
         window: 120s
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
     networks:
       - metas-network
 
 volumes:
   metas_db:
     driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /var/lib/docker/volumes/metas_db/_data
 
 networks:
   metas-network:
