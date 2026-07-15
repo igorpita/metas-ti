@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  metas-ti:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+      - DATA_DIR=/app/data
+    volumes:
+      # Mount source code for development
+      - .:/app
+      # Persistent database
+      - metas_data:/app/data
+    networks:
+      - local
+    # Keep container running even if app exits
+    stdin_open: true
+    tty: true
+
+volumes:
+  metas_data:
+    driver: local
+
+networks:
+  local:
+    driver: bridge

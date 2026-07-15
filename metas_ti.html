@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metas TI — Gestão de Indicadores</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg:#F7F6F3;--surface:#fff;--surface2:#F0EEE9;--border:#E2DED6;--border2:#C8C4BC;
+  --text:#1A1917;--text2:#6B6860;--text3:#9C9A94;
+  --accent:#1F5FA6;--accent-light:#E8F0FB;
+  --green:#1D7A5A;--green-light:#E5F4EE;
+  --red:#B83B2A;--red-light:#FBEAE7;
+  --amber:#946200;--amber-light:#FDF3DC;
+  --purple:#5B3FA6;--purple-light:#EEE8FB;
+  --radius:8px;--radius-lg:12px;
+  --font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono','Fira Code','Cascadia Code',monospace;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#111110;--surface:#1C1C1A;--surface2:#252522;--border:#2E2D2A;--border2:#3D3C38;
+  --text:#F5F4F0;--text2:#A8A69E;--text3:#6B6860;
+  --accent:#4D8FD4;--accent-light:#1A2B3D;
+  --green:#4DB88A;--green-light:#162B22;
+  --red:#E0705C;--red-light:#2C1A17;
+  --amber:#E6A030;--amber-light:#2A2010;
+  --purple:#9B7FE0;--purple-light:#221A35;
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+.shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.main{padding:28px 32px;overflow-x:hidden}
+.logo{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+.logo-title{font-size:13px;font-weight:600;letter-spacing:.02em}
+.logo-sub{font-size:11px;color:var(--text3);margin-top:2px}
+.nav-section{padding:12px 0 4px}
+.nav-label{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);padding:0 18px;margin-bottom:4px}
+.nav-item{display:flex;align-items:center;gap:8px;padding:7px 18px;font-size:12px;color:var(--text2);cursor:pointer;border-left:2px solid transparent;transition:all .12s;user-select:none}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{color:var(--accent);border-left-color:var(--accent);background:var(--accent-light);font-weight:500}
+.nav-dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.5;flex-shrink:0}
+.nav-alert{margin-left:auto;background:var(--red);color:#fff;font-size:10px;font-weight:700;border-radius:20px;padding:1px 6px;min-width:18px;text-align:center}
+.sidebar-footer{margin-top:auto;padding:14px 18px;border-top:1px solid var(--border)}
+.page{display:none}.page.active{display:block}
+.page-header{margin-bottom:24px}
+.page-title{font-size:20px;font-weight:600}
+.page-sub{font-size:12px;color:var(--text2);margin-top:4px}
+.period-bar{display:flex;align-items:center;gap:10px;margin-bottom:24px;flex-wrap:wrap}
+.period-bar label{font-size:12px;color:var(--text2)}
+select,input[type=number],input[type=text]{font-family:var(--font);font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:6px 10px;outline:none;transition:border-color .12s}
+select:focus,input:focus{border-color:var(--accent)}
+select{cursor:pointer}
+.btn{font-family:var(--font);font-size:12px;font-weight:500;padding:7px 16px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;transition:all .12s}
+.btn:hover{background:var(--surface2)}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}.btn-primary:hover{opacity:.88}
+.btn-purple{background:var(--purple);color:#fff;border-color:var(--purple)}.btn-purple:hover{opacity:.88}
+.btn-sm{font-size:11px;padding:5px 11px}
+.btn-danger{color:var(--red);border-color:var(--red)}.btn-danger:hover{background:var(--red-light)}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:24px}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px}
+.kpi-label{font-size:11px;color:var(--text2);margin-bottom:6px}
+.kpi-val{font-size:24px;font-weight:600;line-height:1}
+.kpi-sub{font-size:11px;margin-top:5px}
+.ok{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}.neu{color:var(--text3)}
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.table-toolbar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap}
+.table-toolbar h3{font-size:13px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:9px 14px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);background:var(--surface2);border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600}
+.badge-ok{background:var(--green-light);color:var(--green)}
+.badge-warn{background:var(--amber-light);color:var(--amber)}
+.badge-bad{background:var(--red-light);color:var(--red)}
+.badge-neu{background:var(--surface2);color:var(--text3)}
+.badge-purple{background:var(--purple-light);color:var(--purple)}
+.cell-input{font-family:var(--mono);font-size:12px;width:80px;padding:4px 7px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--text);text-align:right;transition:all .1s}
+.cell-input:hover{border-color:var(--border2);background:var(--surface2)}
+.cell-input:focus{border-color:var(--accent);background:var(--surface);outline:none;box-shadow:0 0 0 2px var(--accent-light)}
+.cell-input.changed{background:var(--accent-light);border-color:var(--accent)}
+.tabs{display:flex;gap:2px;margin-bottom:20px;background:var(--surface2);padding:3px;border-radius:var(--radius);width:fit-content;flex-wrap:wrap}
+.tab{font-size:12px;padding:6px 14px;border-radius:6px;border:none;background:transparent;color:var(--text2);cursor:pointer;font-family:var(--font);font-weight:500;transition:all .12s}
+.tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.chart-title{font-size:12px;font-weight:600;margin-bottom:2px}
+.chart-sub{font-size:11px;color:var(--text3);margin-bottom:12px}
+.chart-wrap{position:relative;height:200px;width:100%}
+.chart-full{grid-column:1/-1}
+.legend-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.leg-sq{width:10px;height:10px;border-radius:2px}
+.leg-ln{width:18px;height:2px;border-radius:2px}
+/* expand chart modal */
+.chart-expand-btn{position:absolute;top:8px;right:8px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer;color:var(--text2);opacity:0;transition:opacity .15s;z-index:2;font-family:var(--font)}
+.chart-card:hover .chart-expand-btn{opacity:1}
+.chart-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center;padding:24px}
+.chart-modal-bg.open{display:flex}
+.chart-modal-inner{background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);padding:24px;width:100%;max-width:880px;position:relative}
+.chart-modal-close{position:absolute;top:12px;right:12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;color:var(--text2)}
+.chart-modal-close:hover{background:var(--border);color:var(--text)}
+.chart-modal-title{font-size:14px;font-weight:600;margin-bottom:2px}
+.chart-modal-sub{font-size:11px;color:var(--text3);margin-bottom:14px}
+.ind-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.ind-config{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px}
+.ind-config-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.ind-config-name{font-size:13px;font-weight:600}
+.ind-config-team{font-size:10px;color:var(--text3);margin-top:2px}
+.field-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.field-row label{font-size:11px;color:var(--text2)}
+.toggle{position:relative;width:34px;height:18px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--border2);border-radius:20px;cursor:pointer;transition:.2s}
+.toggle input:checked+.toggle-slider{background:var(--accent)}
+.toggle-slider:before{content:'';position:absolute;width:12px;height:12px;left:3px;top:3px;background:white;border-radius:50%;transition:.2s}
+.toggle input:checked+.toggle-slider:before{left:19px}
+.prog{height:6px;border-radius:4px;background:var(--surface2);margin-top:4px;overflow:hidden}
+.prog-fill{height:100%;border-radius:4px;transition:width .4s}
+.empty{text-align:center;padding:48px 24px;color:var(--text3)}
+.empty-icon{font-size:32px;margin-bottom:12px}
+.empty p{font-size:13px}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--text);color:var(--bg);font-size:12px;padding:10px 16px;border-radius:var(--radius);opacity:0;transform:translateY(8px);transition:all .2s;pointer-events:none;z-index:999}
+.toast.show{opacity:1;transform:translateY(0)}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:6px}
+.dot-ok{background:var(--green)}.dot-warn{background:var(--amber)}.dot-bad{background:var(--red)}.dot-neu{background:var(--text3)}
+.divider{height:1px;background:var(--border);margin:12px 0}
+.mono{font-family:var(--mono)}
+.text-right{text-align:right}
+/* avatar */
+.avatar{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
+/* pessoa card */
+.pessoa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:20px}
+.pessoa-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;cursor:pointer;transition:all .15s}
+.pessoa-card:hover{border-color:var(--accent);box-shadow:0 2px 8px rgba(31,95,166,.1)}
+.pessoa-card.selected{border-color:var(--accent);background:var(--accent-light)}
+.pessoa-card-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.pessoa-card-name{font-size:13px;font-weight:600}
+.pessoa-card-team{font-size:11px;color:var(--text3)}
+.pessoa-mini-kpi{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.mini-kpi{text-align:center;padding:6px 4px;background:var(--surface2);border-radius:6px}
+.mini-kpi-val{font-size:14px;font-weight:600}
+.mini-kpi-label{font-size:9px;color:var(--text3);margin-top:2px}
+/* alerta */
+.alert-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:10px;display:flex;align-items:flex-start;gap:12px}
+.alert-card.alert-bad{border-left:3px solid var(--red)}
+.alert-card.alert-warn{border-left:3px solid var(--amber)}
+.alert-icon{font-size:18px;flex-shrink:0;margin-top:1px}
+.alert-title{font-size:12px;font-weight:600}
+.alert-sub{font-size:11px;color:var(--text2);margin-top:2px}
+/* ficha individual */
+.ficha-header{display:flex;align-items:center;gap:14px;margin-bottom:20px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.ficha-info h2{font-size:16px;font-weight:600}
+.ficha-info p{font-size:12px;color:var(--text2);margin-top:2px}
+/* ranking */
+.ranking-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.ranking-row:last-child{border-bottom:none}
+.ranking-pos{font-size:16px;font-weight:700;color:var(--text3);width:28px;text-align:center;flex-shrink:0}
+.ranking-pos.pos-1{color:#F59E0B}.ranking-pos.pos-2{color:#9CA3AF}.ranking-pos.pos-3{color:#B45309}
+.ranking-info{flex:1}
+.ranking-name{font-size:12px;font-weight:600}
+.ranking-team{font-size:11px;color:var(--text3)}
+.ranking-bar-wrap{flex:2;min-width:80px}
+.ranking-bar-bg{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.ranking-bar-fill{height:8px;border-radius:4px;transition:width .5s}
+.ranking-pct{font-size:12px;font-weight:600;width:42px;text-align:right;flex-shrink:0}
+/* modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius-lg);padding:24px;width:460px;max-width:95vw;border:1px solid var(--border);max-height:90vh;overflow-y:auto}
+.modal-title{font-size:15px;font-weight:600;margin-bottom:16px}
+.form-field{margin-bottom:12px}
+.form-field label{font-size:11px;color:var(--text2);display:block;margin-bottom:4px}
+.form-field input,.form-field select{width:100%}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-footer{display:flex;gap:8px;margin-top:20px;justify-content:flex-end}
+@media(max-width:720px){.shell{grid-template-columns:1fr}.sidebar{position:static;height:auto}.main{padding:16px}.chart-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-title">Metas TI</div>
+    <div class="logo-sub">Gestão de indicadores</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Painel</div>
+    <div class="nav-item active" data-page="dashboard"><span class="nav-dot"></span>Visão geral</div>
+    <div class="nav-item" data-page="alertas"><span class="nav-dot"></span>Alertas <span class="nav-alert" id="alert-badge" style="display:none">0</span></div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Equipes</div>
+    <div class="nav-item" data-page="lancamento-n1"><span class="nav-dot"></span>Suporte N1</div>
+    <div class="nav-item" data-page="lancamento-field"><span class="nav-dot"></span>Field</div>
+    <div class="nav-item" data-page="lancamento-n2sis"><span class="nav-dot"></span>N2 Sistemas</div>
+    <div class="nav-item" data-page="lancamento-n2infra"><span class="nav-dot"></span>N2 Infraestrutura</div>
+    <div class="nav-item" data-page="lancamento-sub"><span class="nav-dot"></span>Subgerente</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Pessoas</div>
+    <div class="nav-item" data-page="pessoas"><span class="nav-dot"></span>Membros da equipe</div>
+    <div class="nav-item" data-page="ranking"><span class="nav-dot"></span>Ranking</div>
+    <div class="nav-item" data-page="ficha"><span class="nav-dot"></span>Ficha individual</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Configuração</div>
+    <div class="nav-item" data-page="config-indicadores"><span class="nav-dot"></span>Indicadores e metas</div>
+    <div class="nav-item" data-page="config-periodos"><span class="nav-dot"></span>Períodos</div>
+  </div>
+  <div class="sidebar-footer">
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-sm" onclick="exportData()">Exportar</button>
+      <button class="btn btn-sm" onclick="importData()">Importar</button>
+    </div>
+    <div style="font-size:10px;color:var(--text3);margin-top:8px">Dados salvos no navegador</div>
+  </div>
+</aside>
+<main class="main">
+  <div class="page active" id="page-dashboard"></div>
+  <div class="page" id="page-alertas"></div>
+  <div class="page" id="page-lancamento-n1"></div>
+  <div class="page" id="page-lancamento-field"></div>
+  <div class="page" id="page-lancamento-n2sis"></div>
+  <div class="page" id="page-lancamento-n2infra"></div>
+  <div class="page" id="page-lancamento-sub"></div>
+  <div class="page" id="page-pessoas"></div>
+  <div class="page" id="page-ranking"></div>
+  <div class="page" id="page-ficha"></div>
+  <div class="page" id="page-config-indicadores"></div>
+  <div class="page" id="page-config-periodos"></div>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- Modal genérico -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<input type="file" id="file-import" accept=".json" style="display:none" onchange="doImport(event)">
+
+<!-- Modal gráfico expandido -->
+<div class="chart-modal-bg" id="chart-modal-bg" onclick="if(event.target===this)closeChartModal()">
+  <div class="chart-modal-inner">
+    <div class="chart-modal-close" onclick="closeChartModal()">✕</div>
+    <div class="chart-modal-title" id="chart-modal-title"></div>
+    <div class="chart-modal-sub" id="chart-modal-sub"></div>
+    <div class="legend-row" id="chart-modal-legend"></div>
+    <div style="position:relative;height:420px;width:100%"><canvas id="chart-modal-canvas"></canvas></div>
+  </div>
+</div>
+
+<script>
+// ─── CONSTANTES ────────────────────────────────────────────
+const MONTHS=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const TEAMS={n1:'Suporte N1',field:'Field',n2sis:'N2 Sistemas',n2infra:'N2 Infraestrutura',sub:'Subgerente'};
+const AVATAR_COLORS=['#1F5FA6','#1D7A5A','#946200','#B83B2A','#5B3FA6','#0E7490','#065F46','#92400E'];
+
+// ─── DB ────────────────────────────────────────────────────
+let DB={indicadores:[],periodos:[],valores:{},pessoas:[]};
+// valores key: "scope|id|year|month"  scope= team|pessoa
+// pessoa: {id,nome,team,ativo,cor,cargo}
+// indicador: {id,team,nome,unidade,sentido,metaPadrao,tolerancia,ativo,escopo:'equipe'|'membro'|'ambos'}
+
+const charts={};
+let currentFichaId=null;
+
+function saveDB(){localStorage.setItem('metas_ti_v3',JSON.stringify(DB));}
+function loadDB(){
+  const r=localStorage.getItem('metas_ti_v3');
+  // migração de versão antiga
+  const old=localStorage.getItem('metas_ti_v2');
+  if(r){try{DB=JSON.parse(r);}catch(e){}}
+  else if(old){try{const o=JSON.parse(old);DB.indicadores=o.indicadores||[];DB.periodos=o.periodos||[];DB.valores=o.valores||{};DB.pessoas=[];}catch(e){}}
+  if(!DB.indicadores||!DB.indicadores.length) initDefault();
+  // garantir campo escopo
+  DB.indicadores.forEach(i=>{if(!i.escopo)i.escopo='equipe';});
+  if(!DB.pessoas)DB.pessoas=[];
+}
+
+function initDefault(){
+  const yr=new Date().getFullYear();
+  DB.periodos=[{year:yr,months:[0,1,2,3,4,5,6,7,8,9,10,11]}];
+  DB.indicadores=[
+    {id:'cham_n1',team:'n1',nome:'Chamados resolvidos',unidade:'un',sentido:'maior',metaPadrao:200,tolerancia:5,ativo:true,escopo:'ambos'},
+    {id:'sla_n1',team:'n1',nome:'SLA cumprido',unidade:'%',sentido:'maior',metaPadrao:90,tolerancia:5,ativo:true,escopo:'ambos'},
+    {id:'taxa_n1',team:'n1',nome:'Taxa de resolução N1',unidade:'%',sentido:'maior',metaPadrao:70,tolerancia:10,ativo:true,escopo:'ambos'},
+    {id:'cham_field',team:'field',nome:'Chamados field',unidade:'un',sentido:'maior',metaPadrao:70,tolerancia:5,ativo:true,escopo:'ambos'},
+    {id:'sla_field',team:'field',nome:'SLA field',unidade:'%',sentido:'maior',metaPadrao:85,tolerancia:5,ativo:true,escopo:'ambos'},
+    {id:'tma_field',team:'field',nome:'TMA (tempo médio atend.)',unidade:'min',sentido:'menor',metaPadrao:120,tolerancia:10,ativo:true,escopo:'ambos'},
+    {id:'cham_n2s',team:'n2sis',nome:'Chamados N2 Sistemas',unidade:'un',sentido:'maior',metaPadrao:50,tolerancia:5,ativo:true,escopo:'ambos'},
+    {id:'docs_n2s',team:'n2sis',nome:'Documentações criadas',unidade:'un',sentido:'maior',metaPadrao:4,tolerancia:20,ativo:true,escopo:'membro'},
+    {id:'inc_n2s',team:'n2sis',nome:'Incidentes no ambiente',unidade:'un',sentido:'menor',metaPadrao:5,tolerancia:20,ativo:true,escopo:'equipe'},
+    {id:'trei_n2s',team:'n2sis',nome:'Treinamentos realizados',unidade:'un',sentido:'maior',metaPadrao:1,tolerancia:0,ativo:true,escopo:'membro'},
+    {id:'auto_n2s',team:'n2sis',nome:'Automações implantadas',unidade:'un',sentido:'maior',metaPadrao:2,tolerancia:20,ativo:true,escopo:'membro'},
+    {id:'cham_n2i',team:'n2infra',nome:'Chamados N2 Infra',unidade:'un',sentido:'maior',metaPadrao:40,tolerancia:5,ativo:true,escopo:'ambos'},
+    {id:'disp_n2i',team:'n2infra',nome:'Disponibilidade serviços',unidade:'%',sentido:'maior',metaPadrao:99.5,tolerancia:1,ativo:true,escopo:'equipe'},
+    {id:'docs_n2i',team:'n2infra',nome:'Documentações criadas',unidade:'un',sentido:'maior',metaPadrao:3,tolerancia:20,ativo:true,escopo:'membro'},
+    {id:'inc_n2i',team:'n2infra',nome:'Incidentes de infra',unidade:'un',sentido:'menor',metaPadrao:3,tolerancia:30,ativo:true,escopo:'equipe'},
+    {id:'reun_sub',team:'sub',nome:'Reuniões semanais c/ equipe',unidade:'un',sentido:'maior',metaPadrao:4,tolerancia:10,ativo:true,escopo:'equipe'},
+    {id:'sla_forn',team:'sub',nome:'SLA fornecedores monitorado',unidade:'%',sentido:'maior',metaPadrao:100,tolerancia:5,ativo:true,escopo:'equipe'},
+    {id:'reun_forn',team:'sub',nome:'Reuniões c/ fornecedores',unidade:'un',sentido:'maior',metaPadrao:2,tolerancia:20,ativo:true,escopo:'equipe'},
+    {id:'aval_sub',team:'sub',nome:'Avaliações de colaboradores',unidade:'un',sentido:'maior',metaPadrao:10,tolerancia:10,ativo:true,escopo:'equipe'},
+    {id:'ader_sub',team:'sub',nome:'Aderência a procedimentos',unidade:'%',sentido:'maior',metaPadrao:90,tolerancia:5,ativo:true,escopo:'ambos'},
+  ];
+  DB.valores={};DB.pessoas=[];
+  saveDB();
+}
+
+// ─── HELPERS ───────────────────────────────────────────────
+function getYears(){return DB.periodos.map(p=>p.year).sort((a,b)=>b-a);}
+function getMonths(year){const p=DB.periodos.find(p=>p.year===year);return p?[...p.months].sort((a,b)=>a-b):[];}
+
+function getValue(scope,id,year,month){
+  return DB.valores[`${scope}|${id}|${year}|${month}`]||{meta:null,realizado:null};
+}
+function setValue(scope,id,year,month,field,val){
+  const key=`${scope}|${id}|${year}|${month}`;
+  if(!DB.valores[key])DB.valores[key]={meta:null,realizado:null};
+  DB.valores[key][field]=val===''||val===null?null:parseFloat(val);
+  saveDB();
+}
+function getMetaEfetiva(ind,scope,year,month){
+  const v=getValue(scope,ind.id,year,month);
+  return v.meta!==null?v.meta:ind.metaPadrao;
+}
+
+function getStatus(ind,realizado,meta){
+  if(realizado===null||realizado===undefined)return'neu';
+  const ratio=ind.sentido==='maior'?(meta>0?realizado/meta:1):(realizado>0?meta/realizado:1);
+  const tol=1-(ind.tolerancia/100);
+  if(ratio>=1)return'ok';
+  if(ratio>=tol)return'warn';
+  return'bad';
+}
+function statusLabel(st){return{ok:'✓ No prazo',warn:'! Atenção',bad:'✗ Abaixo',neu:'— Sem dados'}[st]||'—';}
+function statusBadgeCls(st){return{ok:'badge-ok',warn:'badge-warn',bad:'badge-bad',neu:'badge-neu'}[st]||'badge-neu';}
+function fmtVal(v,u){if(v===null||v===undefined)return'—';return(Number.isInteger(v)?v:parseFloat(v).toFixed(1))+' '+u;}
+function initials(nome){return nome.split(' ').filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');}
+function avatarColor(id){let h=0;for(let i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))%AVATAR_COLORS.length;return AVATAR_COLORS[h];}
+function renderAvatar(p,size=32){
+  const bg=p.cor||avatarColor(p.id);
+  return`<div class="avatar" style="width:${size}px;height:${size}px;background:${bg};font-size:${Math.round(size*0.38)}px">${initials(p.nome)}</div>`;
+}
+
+function calcPessoaStats(pessoaId,year){
+  const p=DB.pessoas.find(x=>x.id===pessoaId);if(!p)return null;
+  const months=getMonths(year);
+  const inds=DB.indicadores.filter(i=>i.ativo&&i.team===p.team&&(i.escopo==='membro'||i.escopo==='ambos'));
+  let ok=0,warn=0,bad=0,neu=0,total=0;
+  inds.forEach(ind=>{
+    months.forEach(m=>{
+      const v=getValue('p_'+pessoaId,ind.id,year,m);
+      const meta=getMetaEfetiva(ind,'p_'+pessoaId,year,m);
+      const st=getStatus(ind,v.realizado,meta);
+      if(st==='ok')ok++;else if(st==='warn')warn++;else if(st==='bad')bad++;else neu++;
+      total++;
+    });
+  });
+  const comDados=ok+warn+bad;
+  const pct=comDados>0?Math.round(ok/comDados*100):null;
+  return{ok,warn,bad,neu,total,pct,comDados};
+}
+
+function calcTeamStats(team,year){
+  const months=getMonths(year);
+  const inds=DB.indicadores.filter(i=>i.ativo&&i.team===team&&(i.escopo==='equipe'||i.escopo==='ambos'));
+  let ok=0,cd=0;
+  inds.forEach(ind=>{
+    months.forEach(m=>{
+      const v=getValue('team',ind.id,year,m);
+      const st=getStatus(ind,v.realizado,getMetaEfetiva(ind,'team',year,m));
+      if(st!=='neu'){cd++;if(st==='ok')ok++;}
+    });
+  });
+  return cd>0?Math.round(ok/cd*100):null;
+}
+
+function collectAlertas(year){
+  const months=getMonths(year);
+  const alerts=[];
+  // alertas de equipe
+  Object.entries(TEAMS).forEach(([team,tname])=>{
+    DB.indicadores.filter(i=>i.ativo&&i.team===team&&(i.escopo==='equipe'||i.escopo==='ambos')).forEach(ind=>{
+      months.forEach(m=>{
+        const v=getValue('team',ind.id,year,m);
+        const meta=getMetaEfetiva(ind,'team',year,m);
+        const st=getStatus(ind,v.realizado,meta);
+        if(st==='bad')alerts.push({level:'bad',tipo:'equipe',nome:tname,indicador:ind.nome,mes:MONTHS[m],real:fmtVal(v.realizado,ind.unidade),meta:fmtVal(meta,ind.unidade)});
+        else if(st==='warn')alerts.push({level:'warn',tipo:'equipe',nome:tname,indicador:ind.nome,mes:MONTHS[m],real:fmtVal(v.realizado,ind.unidade),meta:fmtVal(meta,ind.unidade)});
+      });
+    });
+  });
+  // alertas individuais
+  DB.pessoas.filter(p=>p.ativo).forEach(p=>{
+    DB.indicadores.filter(i=>i.ativo&&i.team===p.team&&(i.escopo==='membro'||i.escopo==='ambos')).forEach(ind=>{
+      months.forEach(m=>{
+        const v=getValue('p_'+p.id,ind.id,year,m);
+        const meta=getMetaEfetiva(ind,'p_'+p.id,year,m);
+        const st=getStatus(ind,v.realizado,meta);
+        if(st==='bad')alerts.push({level:'bad',tipo:'pessoa',nome:p.nome,team:TEAMS[p.team],indicador:ind.nome,mes:MONTHS[m],real:fmtVal(v.realizado,ind.unidade),meta:fmtVal(meta,ind.unidade),pessoaId:p.id});
+        else if(st==='warn')alerts.push({level:'warn',tipo:'pessoa',nome:p.nome,team:TEAMS[p.team],indicador:ind.nome,mes:MONTHS[m],real:fmtVal(v.realizado,ind.unidade),meta:fmtVal(meta,ind.unidade),pessoaId:p.id});
+      });
+    });
+  });
+  return alerts;
+}
+
+function updateAlertBadge(){
+  const yr=getYears()[0]||new Date().getFullYear();
+  const bad=collectAlertas(yr).filter(a=>a.level==='bad').length;
+  const el=document.getElementById('alert-badge');
+  if(bad>0){el.textContent=bad;el.style.display='';}else{el.style.display='none';}
+}
+
+// ─── NAVEGAÇÃO ─────────────────────────────────────────────
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    item.classList.add('active');
+    const pg='page-'+item.dataset.page;
+    document.getElementById(pg).classList.add('active');
+    renderPage(item.dataset.page);
+  });
+});
+function renderPage(id){
+  if(id==='dashboard')renderDashboard();
+  else if(id==='alertas')renderAlertas();
+  else if(id.startsWith('lancamento-'))renderLancamento(id.replace('lancamento-',''));
+  else if(id==='pessoas')renderPessoas();
+  else if(id==='ranking')renderRanking();
+  else if(id==='ficha')renderFicha(currentFichaId);
+  else if(id==='config-indicadores')renderConfigIndicadores();
+  else if(id==='config-periodos')renderPeriodos();
+}
+function navigate(page,extra){
+  if(extra)currentFichaId=extra;
+  document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelector(`[data-page="${page}"]`)?.classList.add('active');
+  document.getElementById('page-'+page)?.classList.add('active');
+  renderPage(page);
+}
+
+function populateYearSelects(){
+  const years=getYears();const cy=new Date().getFullYear();
+  ['dash-year','rank-year','ficha-year','alert-year'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    el.innerHTML=years.map(y=>`<option value="${y}" ${y===cy?'selected':''}>${y}</option>`).join('');
+  });
+}
+
+// ─── DASHBOARD ─────────────────────────────────────────────
+function renderDashboard(){
+  const pg=document.getElementById('page-dashboard');
+  pg.innerHTML=`
+  <div class="page-header"><div class="page-title">Visão geral</div><div class="page-sub">Acompanhamento consolidado de todas as equipes e pessoas</div></div>
+  <div class="period-bar">
+    <label>Ano:</label><select id="dash-year" onchange="renderDashboard()"></select>
+    <select id="dash-view" onchange="dashViewChange()">
+      <option value="year">Ano completo</option><option value="month">Mês específico</option>
+    </select>
+    <select id="dash-month" style="display:none" onchange="renderDashboard()">
+      ${MONTHS.map((m,i)=>`<option value="${i}">${m}</option>`).join('')}
+    </select>
+    <select id="dash-team" onchange="renderDashboard()">
+      <option value="all">Todas as equipes</option>
+      ${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+    </select>
+  </div>
+  <div id="dash-body"></div>`;
+  populateYearSelects();
+  document.getElementById('dash-view').addEventListener('change',dashViewChange);
+  _renderDashBody();
+}
+function dashViewChange(){
+  const v=document.getElementById('dash-view')?.value;
+  const mel=document.getElementById('dash-month');
+  if(mel)mel.style.display=v==='month'?'':'none';
+  _renderDashBody();
+}
+function _renderDashBody(){
+  const yearEl=document.getElementById('dash-year');if(!yearEl)return;
+  const year=parseInt(yearEl.value)||getYears()[0];
+  const viewMode=document.getElementById('dash-view').value;
+  const selMonth=parseInt(document.getElementById('dash-month').value);
+  const teamFilter=document.getElementById('dash-team').value;
+  const months=getMonths(year);
+  const mList=viewMode==='month'?[selMonth].filter(m=>months.includes(m)):months;
+  const teams=teamFilter==='all'?Object.keys(TEAMS):[teamFilter];
+
+  let totalOk=0,totalWarn=0,totalBad=0,totalNeu=0;
+  teams.forEach(team=>{
+    DB.indicadores.filter(i=>i.ativo&&i.team===team&&(i.escopo==='equipe'||i.escopo==='ambos')).forEach(ind=>{
+      mList.forEach(m=>{
+        const v=getValue('team',ind.id,year,m);
+        const st=getStatus(ind,v.realizado,getMetaEfetiva(ind,'team',year,m));
+        if(st==='ok')totalOk++;else if(st==='warn')totalWarn++;else if(st==='bad')totalBad++;else totalNeu++;
+      });
+    });
+  });
+  const comDados=totalOk+totalWarn+totalBad;
+  const pctOk=comDados>0?Math.round(totalOk/comDados*100):0;
+
+  const teamRows=teams.map(team=>{
+    const inds=DB.indicadores.filter(i=>i.ativo&&i.team===team&&(i.escopo==='equipe'||i.escopo==='ambos'));
+    let ok=0,cd=0;
+    inds.forEach(ind=>mList.forEach(m=>{
+      const v=getValue('team',ind.id,year,m);
+      const st=getStatus(ind,v.realizado,getMetaEfetiva(ind,'team',year,m));
+      if(st!=='neu'){cd++;if(st==='ok')ok++;}
+    }));
+    const pct=cd>0?Math.round(ok/cd*100):null;
+    const color=pct===null?'var(--text3)':pct>=80?'var(--green)':pct>=60?'var(--amber)':'var(--red)';
+    const membros=DB.pessoas.filter(p=>p.ativo&&p.team===team);
+    return`<tr>
+      <td style="font-weight:600">${TEAMS[team]}</td>
+      <td>${membros.length} membro${membros.length!==1?'s':''}</td>
+      <td class="mono">${inds.length} indicadores</td>
+      <td>${pct!==null?`<span style="font-weight:700;color:${color}">${pct}%</span> <span style="font-size:10px;color:var(--text3)">de atingimento</span>`:'<span style="color:var(--text3)">—</span>'}</td>
+      <td><button class="btn btn-sm" onclick="navigate('lancamento-${team}')">Lançar</button></td>
+    </tr>`;
+  }).join('');
+
+  // pessoas em alerta
+  const alertas=collectAlertas(year).filter(a=>a.level==='bad'&&(teamFilter==='all'||a.team===TEAMS[teamFilter])).slice(0,5);
+  const alertHtml=alertas.length?alertas.map(a=>`
+    <div class="alert-card alert-bad" style="margin-bottom:8px">
+      <div class="alert-icon">⚠️</div>
+      <div><div class="alert-title">${a.nome} ${a.tipo==='pessoa'?'('+a.team+')':''} — ${a.indicador}</div>
+      <div class="alert-sub">${a.mes}: realizado ${a.real} / meta ${a.meta}</div></div>
+    </div>`).join(''):`<div style="color:var(--text3);font-size:12px;padding:8px 0">Nenhum alerta crítico no período ✓</div>`;
+
+  document.getElementById('dash-body').innerHTML=`
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Atingimento geral (equipes)</div><div class="kpi-val ${pctOk>=80?'ok':pctOk>=60?'warn':'bad'}">${pctOk}%</div><div class="kpi-sub neu">${comDados} indicadores com dados</div></div>
+    <div class="kpi-card"><div class="kpi-label">No prazo</div><div class="kpi-val ok">${totalOk}</div><div class="kpi-sub ok">≥ meta</div></div>
+    <div class="kpi-card"><div class="kpi-label">Em atenção</div><div class="kpi-val warn">${totalWarn}</div><div class="kpi-sub warn">dentro da tolerância</div></div>
+    <div class="kpi-card"><div class="kpi-label">Abaixo da meta</div><div class="kpi-val bad">${totalBad}</div><div class="kpi-sub bad">fora da tolerância</div></div>
+    <div class="kpi-card"><div class="kpi-label">Membros cadastrados</div><div class="kpi-val neu">${DB.pessoas.filter(p=>p.ativo).length}</div><div class="kpi-sub neu">${DB.pessoas.filter(p=>p.ativo&&teams.includes(p.team)).length} no filtro</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+    <div class="table-wrap">
+      <div class="table-toolbar"><h3>Resumo por equipe</h3></div>
+      <table><thead><tr><th>Equipe</th><th>Membros</th><th>Indicadores</th><th>Atingimento</th><th></th></tr></thead>
+      <tbody>${teamRows}</tbody></table>
+    </div>
+    <div class="table-wrap">
+      <div class="table-toolbar"><h3>Alertas críticos</h3><button class="btn btn-sm" onclick="navigate('alertas')">Ver todos</button></div>
+      <div style="padding:12px 16px">${alertHtml}</div>
+    </div>
+  </div>`;
+}
+
+// ─── ALERTAS ───────────────────────────────────────────────
+function renderAlertas(){
+  const pg=document.getElementById('page-alertas');
+  const years=getYears();const cy=new Date().getFullYear();
+  pg.innerHTML=`
+  <div class="page-header"><div class="page-title">Alertas</div><div class="page-sub">Indicadores abaixo da meta ou dentro da tolerância</div></div>
+  <div class="period-bar">
+    <label>Ano:</label><select id="alert-year" onchange="renderAlertas()">
+      ${years.map(y=>`<option value="${y}" ${y===cy?'selected':''}>${y}</option>`).join('')}
+    </select>
+    <select id="alert-nivel" onchange="renderAlertas()">
+      <option value="all">Todos os níveis</option>
+      <option value="bad">Somente críticos</option>
+      <option value="warn">Somente atenção</option>
+    </select>
+    <select id="alert-tipo" onchange="renderAlertas()">
+      <option value="all">Equipes e pessoas</option>
+      <option value="equipe">Somente equipes</option>
+      <option value="pessoa">Somente pessoas</option>
+    </select>
+  </div>
+  <div id="alert-list"></div>`;
+  _renderAlertList();
+}
+function _renderAlertList(){
+  const yr=parseInt(document.getElementById('alert-year')?.value)||getYears()[0];
+  const nivel=document.getElementById('alert-nivel')?.value||'all';
+  const tipo=document.getElementById('alert-tipo')?.value||'all';
+  let alerts=collectAlertas(yr);
+  if(nivel!=='all')alerts=alerts.filter(a=>a.level===nivel);
+  if(tipo!=='all')alerts=alerts.filter(a=>a.tipo===tipo);
+  const container=document.getElementById('alert-list');
+  if(!alerts.length){container.innerHTML=`<div class="empty"><div class="empty-icon">✅</div><p>Nenhum alerta para o filtro selecionado</p></div>`;return;}
+  container.innerHTML=alerts.map(a=>`
+    <div class="alert-card alert-${a.level}" style="margin-bottom:8px">
+      <div class="alert-icon">${a.level==='bad'?'⚠️':'🔶'}</div>
+      <div style="flex:1">
+        <div class="alert-title">${a.nome}${a.tipo==='pessoa'?' · '+a.team:''} <span class="badge ${a.level==='bad'?'badge-bad':'badge-warn'}" style="margin-left:6px">${a.level==='bad'?'Crítico':'Atenção'}</span></div>
+        <div class="alert-sub">${a.indicador} — ${a.mes}: realizado <strong>${a.real}</strong> / meta <strong>${a.meta}</strong></div>
+      </div>
+      ${a.pessoaId?`<button class="btn btn-sm" onclick="navigate('ficha','${a.pessoaId}')">Ver ficha</button>`:''}
+    </div>`).join('');
+}
+
+// ─── LANÇAMENTO EQUIPE ─────────────────────────────────────
+function renderLancamento(team){
+  const page=document.getElementById('page-lancamento-'+team);
+  const years=getYears();
+  if(!years.length){page.innerHTML=`<div class="page-header"><div class="page-title">${TEAMS[team]}</div></div><div class="empty"><div class="empty-icon">📅</div><p>Nenhum período configurado.<br>Acesse <strong>Períodos</strong> para adicionar.</p></div>`;return;}
+  const savedYear=page.dataset.year?parseInt(page.dataset.year):years[0];
+  const curYear=years.includes(savedYear)?savedYear:years[0];
+  const inds=DB.indicadores.filter(i=>i.ativo&&i.team===team&&(i.escopo==='equipe'||i.escopo==='ambos'));
+  page.innerHTML=`
+  <div class="page-header"><div class="page-title">${TEAMS[team]}</div><div class="page-sub">Metas em branco usam o valor padrão do indicador. Escopo: indicadores de equipe.</div></div>
+  <div class="period-bar">
+    <label>Ano:</label>
+    <select id="lanc-year-${team}" onchange="changeLancYear('${team}')">
+      ${years.map(y=>`<option value="${y}" ${y===curYear?'selected':''}>${y}</option>`).join('')}
+    </select>
+    <button class="btn btn-primary btn-sm" onclick="saveLancamento('${team}')">Salvar alterações</button>
+    <button class="btn btn-sm" onclick="toggleLancCharts('${team}')">Ver gráficos</button>
+  </div>
+  ${!inds.length?`<div class="empty"><div class="empty-icon">📊</div><p>Nenhum indicador de equipe. Acesse <strong>Indicadores e metas</strong>.</p></div>`:
+    inds.map(ind=>renderLancTabela('team',ind,team,curYear)).join('')}
+  <div id="charts-lanc-${team}" style="display:none"></div>`;
+}
+function renderLancTabela(scope,ind,team,year){
+  const months=getMonths(year);
+  if(!months.length)return`<div style="color:var(--text3);font-size:12px;padding:8px">Nenhum mês configurado.</div>`;
+  const rows=months.map(m=>{
+    const v=getValue(scope,ind.id,year,m);
+    const metaEf=getMetaEfetiva(ind,scope,year,m);
+    const st=getStatus(ind,v.realizado,metaEf);
+    return`<tr>
+      <td style="font-weight:500">${MONTHS[m]}</td>
+      <td><input type="number" class="cell-input" id="${scope}-meta-${ind.id}-${m}" value="${v.meta!==null?v.meta:''}" placeholder="${ind.metaPadrao}" step="any" oninput="this.classList.add('changed')"></td>
+      <td><input type="number" class="cell-input" id="${scope}-real-${ind.id}-${m}" value="${v.realizado!==null?v.realizado:''}" placeholder="—" step="any" oninput="this.classList.add('changed')"></td>
+      <td class="mono text-right">${metaEf}</td>
+      <td><span class="dot dot-${st}"></span>${v.realizado!==null?fmtVal(v.realizado,ind.unidade):'—'}</td>
+    </tr>`;
+  }).join('');
+  const dir=ind.sentido==='maior'?'▲ maior = melhor':'▼ menor = melhor';
+  return`<div class="table-wrap" style="margin-bottom:16px">
+    <div class="table-toolbar">
+      <div><h3>${ind.nome}</h3><div style="font-size:10px;color:var(--text3)">${ind.unidade} · ${dir} · tolerância ${ind.tolerancia}%</div></div>
+      <div style="font-size:11px;color:var(--text3)">Padrão: ${ind.metaPadrao} ${ind.unidade}</div>
+    </div>
+    <table><thead><tr><th>Mês</th><th>Meta (sobrescrever)</th><th>Realizado</th><th>Meta efetiva</th><th>Status</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+function saveLancamento(team){
+  const yearEl=document.getElementById('lanc-year-'+team);if(!yearEl)return;
+  const year=parseInt(yearEl.value);
+  const months=getMonths(year);
+  const inds=DB.indicadores.filter(i=>i.ativo&&i.team===team&&(i.escopo==='equipe'||i.escopo==='ambos'));
+  inds.forEach(ind=>months.forEach(m=>{
+    const mEl=document.getElementById(`team-meta-${ind.id}-${m}`);
+    const rEl=document.getElementById(`team-real-${ind.id}-${m}`);
+    if(mEl)setValue('team',ind.id,year,m,'meta',mEl.value===''?null:parseFloat(mEl.value));
+    if(rEl)setValue('team',ind.id,year,m,'realizado',rEl.value===''?null:parseFloat(rEl.value));
+  }));
+  saveDB();showToast('Dados salvos!');updateAlertBadge();renderLancamento(team);
+}
+function changeLancYear(team){
+  const yr=document.getElementById('lanc-year-'+team);
+  if(yr){document.getElementById('page-lancamento-'+team).dataset.year=yr.value;renderLancamento(team);}
+}
+function toggleLancCharts(team){
+  const c=document.getElementById('charts-lanc-'+team);
+  if(!c)return;
+  if(c.style.display==='none'){
+    c.style.display='';
+    const yearEl=document.getElementById('lanc-year-'+team);
+    const year=parseInt(yearEl?.value)||getYears()[0];
+    buildLancCharts(team,year,c);
+  } else c.style.display='none';
+}
+// ─── COLORIZAÇÃO POR STATUS ────────────────────────────────
+// Retorna cor de cada barra com base no status vs meta
+// amarelo = abaixo mas dentro da tolerância E ainda há meses restantes no ano
+function barColors(ind, reals, metas, year, months){
+  const now = new Date();
+  const curYear = now.getFullYear();
+  const curMonth = now.getMonth(); // 0-based
+  return reals.map((real, i) => {
+    if (real === null || real === undefined) return 'rgba(180,180,180,.25)';
+    const meta = metas[i];
+    const st = getStatus(ind, real, meta);
+    if (st === 'ok') return 'rgba(29,122,90,.82)';   // verde
+    if (st === 'bad') return 'rgba(184,59,42,.82)';  // vermelho
+    // warn: só amarelo se ainda há tempo (mês atual ou futuros no mesmo ano)
+    if (st === 'warn') {
+      const hasTime = year > curYear || (year === curYear && months[i] >= curMonth);
+      return hasTime ? 'rgba(148,98,0,.82)' : 'rgba(184,59,42,.75)'; // sem tempo = vermelho mais suave
+    }
+    return 'rgba(180,180,180,.25)';
+  });
+}
+
+function buildChart(canvasId, ind, labels, reals, metas, year, months, barColor){
+  const colors = barColors(ind, reals, metas, year, months);
+  const key = 'ch-'+canvasId;
+  if(charts[key]) charts[key].destroy();
+  const el = document.getElementById(canvasId);
+  if(!el) return null;
+  const c = new Chart(el, {
+    type:'bar',
+    data:{labels, datasets:[
+      {type:'bar', label:'Realizado', data:reals, backgroundColor:colors, borderRadius:4, order:2},
+      {type:'line', label:'Meta', data:metas, borderColor:'#666', borderWidth:2, borderDash:[5,4], pointRadius:3, pointBackgroundColor:'#666', fill:false, tension:.2, order:1}
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{
+        label: ctx => {
+          if(ctx.datasetIndex===0) return ` Realizado: ${ctx.parsed.y} ${ind.unidade}`;
+          return ` Meta: ${ctx.parsed.y} ${ind.unidade}`;
+        }
+      }}},
+      scales:{
+        x:{ticks:{font:{size:10}},grid:{display:false}},
+        y:{ticks:{font:{size:10}},grid:{color:'rgba(128,128,128,.08)'}}
+      }
+    }
+  });
+  charts[key] = c;
+  return c;
+}
+
+function chartLegendHtml(){
+  return`<span class="leg"><span class="leg-sq" style="background:rgba(29,122,90,.82)"></span>Atingiu meta</span>
+  <span class="leg"><span class="leg-sq" style="background:rgba(148,98,0,.82)"></span>Atenção (com tempo)</span>
+  <span class="leg"><span class="leg-sq" style="background:rgba(184,59,42,.82)"></span>Abaixo da meta</span>
+  <span class="leg"><span class="leg-ln" style="background:#666;border-top:2px dashed #666;height:0;width:18px"></span>Meta</span>`;
+}
+
+// Guarda dados do último gráfico p/ expand
+const _chartData = {};
+
+function openChartExpand(key){
+  const d = _chartData[key];
+  if(!d) return;
+  document.getElementById('chart-modal-title').textContent = d.title;
+  document.getElementById('chart-modal-sub').textContent = d.sub;
+  document.getElementById('chart-modal-legend').innerHTML = chartLegendHtml();
+  document.getElementById('chart-modal-bg').classList.add('open');
+  setTimeout(()=>{
+    buildChart('chart-modal-canvas', d.ind, d.labels, d.reals, d.metas, d.year, d.months, true);
+  }, 60);
+}
+function closeChartModal(){
+  document.getElementById('chart-modal-bg').classList.remove('open');
+  if(charts['ch-chart-modal-canvas']){charts['ch-chart-modal-canvas'].destroy();delete charts['ch-chart-modal-canvas'];}
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeChartModal(); });
+
+function makeChartCard(canvasId, title, sub, ind, labels, reals, metas, year, months){
+  _chartData[canvasId] = {title, sub, ind, labels, reals, metas, year, months};
+  const card = document.createElement('div');
+  card.className = 'chart-card';
+  card.style.position = 'relative';
+  card.innerHTML = `
+    <button class="chart-expand-btn" onclick="openChartExpand('${canvasId}')" title="Expandir gráfico">⛶ Expandir</button>
+    <div class="chart-title">${title}</div>
+    <div class="chart-sub">${sub}</div>
+    <div class="legend-row">${chartLegendHtml()}</div>
+    <div class="chart-wrap"><canvas id="${canvasId}"></canvas></div>`;
+  return card;
+}
+
+function buildLancCharts(team,year,container){
+  container.innerHTML='<div class="chart-grid"></div>';
+  const grid=container.querySelector('.chart-grid');
+  const months=getMonths(year);
+  const inds=DB.indicadores.filter(i=>i.ativo&&i.team===team&&(i.escopo==='equipe'||i.escopo==='ambos'));
+  inds.forEach((ind,idx)=>{
+    const metas=months.map(m=>getMetaEfetiva(ind,'team',year,m));
+    const reals=months.map(m=>getValue('team',ind.id,year,m).realizado);
+    const labels=months.map(m=>MONTHS[m]);
+    const canvasId=`lc-${team}-${idx}`;
+    const card=makeChartCard(canvasId, ind.nome, `${ind.unidade} · Equipe`, ind, labels, reals, metas, year, months);
+    grid.appendChild(card);
+    setTimeout(()=>buildChart(canvasId,ind,labels,reals,metas,year,months),50+idx*20);
+  });
+}
+
+// ─── PESSOAS ───────────────────────────────────────────────
+function renderPessoas(){
+  const pg=document.getElementById('page-pessoas');
+  const years=getYears();const yr=years[0]||new Date().getFullYear();
+  const teamFilter=pg.dataset.team||'all';
+  const pessoas=DB.pessoas.filter(p=>p.ativo&&(teamFilter==='all'||p.team===teamFilter));
+
+  pg.innerHTML=`
+  <div class="page-header"><div class="page-title">Membros da equipe</div><div class="page-sub">Cadastro e acompanhamento individual</div></div>
+  <div class="period-bar">
+    <select id="pess-team" onchange="document.getElementById('page-pessoas').dataset.team=this.value;renderPessoas()">
+      <option value="all">Todas as equipes</option>
+      ${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}" ${k===teamFilter?'selected':''}>${v}</option>`).join('')}
+    </select>
+    <button class="btn btn-primary btn-sm" onclick="openModalPessoa()">+ Novo membro</button>
+  </div>
+  ${!pessoas.length?`<div class="empty"><div class="empty-icon">👥</div><p>Nenhum membro cadastrado.<br>Clique em <strong>+ Novo membro</strong> para começar.</p></div>`:''}
+  <div class="pessoa-grid" id="pessoa-grid">
+    ${pessoas.map(p=>{
+      const stats=calcPessoaStats(p.id,yr);
+      const pct=stats?.pct;
+      const color=pct===null?'var(--text3)':pct>=80?'var(--green)':pct>=60?'var(--amber)':'var(--red)';
+      const indsCount=DB.indicadores.filter(i=>i.ativo&&i.team===p.team&&(i.escopo==='membro'||i.escopo==='ambos')).length;
+      return`<div class="pessoa-card" onclick="navigate('ficha','${p.id}')">
+        <div class="pessoa-card-header">
+          ${renderAvatar(p,36)}
+          <div>
+            <div class="pessoa-card-name">${p.nome}</div>
+            <div class="pessoa-card-team">${TEAMS[p.team]}${p.cargo?' · '+p.cargo:''}</div>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:4px">
+            <button class="btn btn-sm" onclick="event.stopPropagation();openModalPessoa('${p.id}')" title="Editar">✎</button>
+          </div>
+        </div>
+        <div class="pessoa-mini-kpi">
+          <div class="mini-kpi"><div class="mini-kpi-val" style="color:${color}">${pct!==null?pct+'%':'—'}</div><div class="mini-kpi-label">Atingimento</div></div>
+          <div class="mini-kpi"><div class="mini-kpi-val ok">${stats?.ok||0}</div><div class="mini-kpi-label">No prazo</div></div>
+          <div class="mini-kpi"><div class="mini-kpi-val bad">${stats?.bad||0}</div><div class="mini-kpi-label">Abaixo</div></div>
+        </div>
+        <div style="margin-top:8px">
+          <div style="font-size:10px;color:var(--text3);margin-bottom:4px">${indsCount} indicador${indsCount!==1?'es':''} individuais</div>
+          <div class="prog"><div class="prog-fill" style="width:${pct||0}%;background:${color}"></div></div>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function openModalPessoa(id){
+  const p=id?DB.pessoas.find(x=>x.id===id):null;
+  document.getElementById('modal-content').innerHTML=`
+  <div class="modal-title">${p?'Editar membro':'Novo membro'}</div>
+  <div class="form-field"><label>Nome completo</label><input type="text" id="mp-nome" value="${p?.nome||''}" placeholder="Nome do colaborador"></div>
+  <div class="form-row">
+    <div class="form-field"><label>Equipe</label><select id="mp-team">
+      ${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}" ${p?.team===k?'selected':''}>${v}</option>`).join('')}
+    </select></div>
+    <div class="form-field"><label>Cargo / Função</label><input type="text" id="mp-cargo" value="${p?.cargo||''}" placeholder="ex: Analista N1"></div>
+  </div>
+  <div class="form-field"><label>Cor do avatar</label>
+    <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
+      ${AVATAR_COLORS.map(c=>`<div onclick="document.querySelectorAll('.av-color').forEach(x=>x.classList.remove('sel'));this.classList.add('sel')" class="avatar av-color" style="width:28px;height:28px;background:${c};cursor:pointer;border:2px solid ${p?.cor===c?'var(--text)':'transparent'};font-size:0">&nbsp;</div>`).join('')}
+    </div>
+  </div>
+  ${p?`<div class="divider"></div>
+  <button class="btn btn-danger btn-sm" onclick="deletePessoa('${p.id}')">Remover membro</button>`:''}
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="savePessoa('${id||''}')">Salvar</button>
+  </div>`;
+  openModal();
+}
+function savePessoa(id){
+  const nome=document.getElementById('mp-nome').value.trim();
+  if(!nome){alert('Informe o nome');return;}
+  const team=document.getElementById('mp-team').value;
+  const cargo=document.getElementById('mp-cargo').value.trim();
+  const selColor=document.querySelector('.av-color.sel');
+  const cor=selColor?selColor.style.background:null;
+  if(id){
+    const p=DB.pessoas.find(x=>x.id===id);
+    if(p){Object.assign(p,{nome,team,cargo,cor:cor||p.cor});}
+  } else {
+    DB.pessoas.push({id:'p_'+Date.now(),nome,team,cargo,cor:cor||AVATAR_COLORS[DB.pessoas.length%AVATAR_COLORS.length],ativo:true});
+  }
+  saveDB();closeModal();renderPessoas();showToast('Membro salvo');
+}
+function deletePessoa(id){
+  if(!confirm('Remover este membro? Os dados lançados serão mantidos.'))return;
+  const p=DB.pessoas.find(x=>x.id===id);
+  if(p)p.ativo=false;
+  saveDB();closeModal();renderPessoas();showToast('Membro removido');
+}
+
+// ─── FICHA INDIVIDUAL ──────────────────────────────────────
+function renderFicha(pessoaId){
+  const pg=document.getElementById('page-ficha');
+  const pessoas=DB.pessoas.filter(p=>p.ativo);
+  if(!pessoas.length){pg.innerHTML=`<div class="page-header"><div class="page-title">Ficha individual</div></div><div class="empty"><div class="empty-icon">👤</div><p>Nenhum membro cadastrado.</p></div>`;return;}
+  if(!pessoaId||!DB.pessoas.find(p=>p.id===pessoaId&&p.ativo))pessoaId=pessoas[0].id;
+  currentFichaId=pessoaId;
+  const pessoa=DB.pessoas.find(p=>p.id===pessoaId);
+  const years=getYears();const cy=new Date().getFullYear();
+  const savedYear=pg.dataset.year?parseInt(pg.dataset.year):cy;
+  const curYear=years.includes(savedYear)?savedYear:years[0];
+  const inds=DB.indicadores.filter(i=>i.ativo&&i.team===pessoa.team&&(i.escopo==='membro'||i.escopo==='ambos'));
+  const stats=calcPessoaStats(pessoaId,curYear);
+
+  pg.innerHTML=`
+  <div class="page-header"><div class="page-title">Ficha individual</div></div>
+  <div class="period-bar" style="margin-bottom:16px">
+    <label>Membro:</label>
+    <select id="ficha-pessoa" onchange="renderFicha(this.value)">
+      ${pessoas.map(p=>`<option value="${p.id}" ${p.id===pessoaId?'selected':''}>${p.nome} (${TEAMS[p.team]})</option>`).join('')}
+    </select>
+    <label>Ano:</label>
+    <select id="ficha-year" onchange="document.getElementById('page-ficha').dataset.year=this.value;renderFicha('${pessoaId}')">
+      ${years.map(y=>`<option value="${y}" ${y===curYear?'selected':''}>${y}</option>`).join('')}
+    </select>
+    <button class="btn btn-primary btn-sm" onclick="saveFicha('${pessoaId}')">Salvar alterações</button>
+    <button class="btn btn-sm" onclick="toggleFichaCharts('${pessoaId}')">Ver gráficos</button>
+  </div>
+  <div class="ficha-header">
+    ${renderAvatar(pessoa,48)}
+    <div class="ficha-info">
+      <h2>${pessoa.nome}</h2>
+      <p>${TEAMS[pessoa.team]}${pessoa.cargo?' · '+pessoa.cargo:''}</p>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:16px;text-align:center">
+      <div><div style="font-size:22px;font-weight:700;color:${stats?.pct!==null?(stats.pct>=80?'var(--green)':stats.pct>=60?'var(--amber)':'var(--red)'):'var(--text3)'}">${stats?.pct!==null?stats.pct+'%':'—'}</div><div style="font-size:11px;color:var(--text3)">atingimento ${curYear}</div></div>
+      <div><div style="font-size:22px;font-weight:700;color:var(--green)">${stats?.ok||0}</div><div style="font-size:11px;color:var(--text3)">no prazo</div></div>
+      <div><div style="font-size:22px;font-weight:700;color:var(--amber)">${stats?.warn||0}</div><div style="font-size:11px;color:var(--text3)">atenção</div></div>
+      <div><div style="font-size:22px;font-weight:700;color:var(--red)">${stats?.bad||0}</div><div style="font-size:11px;color:var(--text3)">abaixo</div></div>
+    </div>
+  </div>
+  ${!inds.length?`<div class="empty"><div class="empty-icon">📊</div><p>Nenhum indicador individual para esta equipe.<br>Configure em <strong>Indicadores e metas</strong> com escopo "Membro" ou "Ambos".</p></div>`
+    :inds.map(ind=>renderLancTabela('p_'+pessoaId,ind,pessoa.team,curYear)).join('')}
+  <div id="charts-ficha-${pessoaId}" style="display:none"></div>`;
+}
+function saveFicha(pessoaId){
+  const pessoa=DB.pessoas.find(p=>p.id===pessoaId);if(!pessoa)return;
+  const pg=document.getElementById('page-ficha');
+  const year=parseInt(pg.dataset.year||getYears()[0]);
+  const months=getMonths(year);
+  const inds=DB.indicadores.filter(i=>i.ativo&&i.team===pessoa.team&&(i.escopo==='membro'||i.escopo==='ambos'));
+  const scope='p_'+pessoaId;
+  inds.forEach(ind=>months.forEach(m=>{
+    const mEl=document.getElementById(`${scope}-meta-${ind.id}-${m}`);
+    const rEl=document.getElementById(`${scope}-real-${ind.id}-${m}`);
+    if(mEl)setValue(scope,ind.id,year,m,'meta',mEl.value===''?null:parseFloat(mEl.value));
+    if(rEl)setValue(scope,ind.id,year,m,'realizado',rEl.value===''?null:parseFloat(rEl.value));
+  }));
+  saveDB();showToast('Dados salvos!');updateAlertBadge();renderFicha(pessoaId);
+}
+function toggleFichaCharts(pessoaId){
+  const c=document.getElementById('charts-ficha-'+pessoaId);if(!c)return;
+  if(c.style.display==='none'){
+    c.style.display='';
+    const pg=document.getElementById('page-ficha');
+    const year=parseInt(pg.dataset.year||getYears()[0]);
+    const pessoa=DB.pessoas.find(p=>p.id===pessoaId);if(!pessoa)return;
+    const inds=DB.indicadores.filter(i=>i.ativo&&i.team===pessoa.team&&(i.escopo==='membro'||i.escopo==='ambos'));
+    const months=getMonths(year);
+    const scope='p_'+pessoaId;
+    c.innerHTML='<div class="chart-grid"></div>';
+    const grid=c.querySelector('.chart-grid');
+    inds.forEach((ind,idx)=>{
+      const metas=months.map(m=>getMetaEfetiva(ind,scope,year,m));
+      const reals=months.map(m=>getValue(scope,ind.id,year,m).realizado);
+      const labels=months.map(m=>MONTHS[m]);
+      const canvasId=`fc-${pessoaId}-${idx}`;
+      const card=makeChartCard(canvasId, ind.nome, `${ind.unidade} · ${pessoa.nome}`, ind, labels, reals, metas, year, months);
+      grid.appendChild(card);
+      setTimeout(()=>buildChart(canvasId,ind,labels,reals,metas,year,months),50+idx*20);
+    });
+  } else c.style.display='none';
+}
+
+// ─── RANKING ───────────────────────────────────────────────
+function renderRanking(){
+  const pg=document.getElementById('page-ranking');
+  const years=getYears();const cy=new Date().getFullYear();
+  pg.innerHTML=`
+  <div class="page-header"><div class="page-title">Ranking</div><div class="page-sub">Comparativo de atingimento entre membros da mesma equipe</div></div>
+  <div class="period-bar">
+    <label>Equipe:</label>
+    <select id="rank-team" onchange="renderRankingBody()">
+      ${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+    </select>
+    <label>Ano:</label>
+    <select id="rank-year" onchange="renderRankingBody()">
+      ${years.map(y=>`<option value="${y}" ${y===cy?'selected':''}>${y}</option>`).join('')}
+    </select>
+    <select id="rank-view" onchange="rankViewChange()">
+      <option value="year">Ano completo</option><option value="month">Mês específico</option>
+    </select>
+    <select id="rank-month" style="display:none" onchange="renderRankingBody()">
+      ${MONTHS.map((m,i)=>`<option value="${i}">${m}</option>`).join('')}
+    </select>
+  </div>
+  <div id="rank-body"></div>`;
+  renderRankingBody();
+}
+function rankViewChange(){
+  const v=document.getElementById('rank-view').value;
+  const mel=document.getElementById('rank-month');
+  if(mel)mel.style.display=v==='month'?'':'none';
+  renderRankingBody();
+}
+function renderRankingBody(){
+  const team=document.getElementById('rank-team')?.value;
+  const year=parseInt(document.getElementById('rank-year')?.value)||getYears()[0];
+  const viewMode=document.getElementById('rank-view')?.value||'year';
+  const selMonth=parseInt(document.getElementById('rank-month')?.value||0);
+  const container=document.getElementById('rank-body');if(!container)return;
+  const pessoas=DB.pessoas.filter(p=>p.ativo&&p.team===team);
+  const months=getMonths(year);
+  const mList=viewMode==='month'?[selMonth].filter(m=>months.includes(m)):months;
+  const inds=DB.indicadores.filter(i=>i.ativo&&i.team===team&&(i.escopo==='membro'||i.escopo==='ambos'));
+  if(!pessoas.length){container.innerHTML=`<div class="empty"><div class="empty-icon">👥</div><p>Nenhum membro nesta equipe.<br>Cadastre em <strong>Membros da equipe</strong>.</p></div>`;return;}
+  if(!inds.length){container.innerHTML=`<div class="empty"><div class="empty-icon">📊</div><p>Nenhum indicador individual nesta equipe.</p></div>`;return;}
+
+  const rows=pessoas.map(p=>{
+    let ok=0,cd=0;
+    inds.forEach(ind=>mList.forEach(m=>{
+      const v=getValue('p_'+p.id,ind.id,year,m);
+      const st=getStatus(ind,v.realizado,getMetaEfetiva(ind,'p_'+p.id,year,m));
+      if(st!=='neu'){cd++;if(st==='ok')ok++;}
+    }));
+    const pct=cd>0?Math.round(ok/cd*100):null;
+    return{pessoa:p,pct,ok,cd};
+  }).sort((a,b)=>{
+    if(a.pct===null&&b.pct===null)return 0;
+    if(a.pct===null)return 1;if(b.pct===null)return-1;
+    return b.pct-a.pct;
+  });
+
+  const maxPct=Math.max(...rows.map(r=>r.pct||0),1);
+  const rankHtml=rows.map((r,idx)=>{
+    const pos=idx+1;
+    const color=r.pct===null?'var(--text3)':r.pct>=80?'var(--green)':r.pct>=60?'var(--amber)':'var(--red)';
+    const posCls=pos<=3?'pos-'+pos:'';
+    return`<div class="ranking-row">
+      <div class="ranking-pos ${posCls}">${pos<=3?['🥇','🥈','🥉'][pos-1]:pos}</div>
+      ${renderAvatar(r.pessoa,30)}
+      <div class="ranking-info">
+        <div class="ranking-name">${r.pessoa.nome}</div>
+        <div class="ranking-team">${r.pessoa.cargo||TEAMS[r.pessoa.team]}</div>
+      </div>
+      <div class="ranking-bar-wrap">
+        <div class="ranking-bar-bg"><div class="ranking-bar-fill" style="width:${r.pct!==null?Math.round(r.pct/maxPct*100):0}%;background:${color}"></div></div>
+        <div style="font-size:10px;color:var(--text3);margin-top:3px">${r.ok} de ${r.cd} indicador${r.cd!==1?'es':''} no prazo</div>
+      </div>
+      <div class="ranking-pct" style="color:${color}">${r.pct!==null?r.pct+'%':'—'}</div>
+      <button class="btn btn-sm" onclick="navigate('ficha','${r.pessoa.id}')" style="margin-left:8px">Ficha</button>
+    </div>`;
+  }).join('');
+
+  // mini gráfico de evolução mensal p/ top membro
+  const top=rows[0];
+  let topChartHtml='';
+  if(top&&top.pct!==null&&mList.length>1){
+    const mPcts=months.map(m=>{
+      let ok=0,cd=0;
+      inds.forEach(ind=>{
+        const v=getValue('p_'+top.pessoa.id,ind.id,year,m);
+        const st=getStatus(ind,v.realizado,getMetaEfetiva(ind,'p_'+top.pessoa.id,year,m));
+        if(st!=='neu'){cd++;if(st==='ok')ok++;}
+      });
+      return cd>0?Math.round(ok/cd*100):null;
+    });
+    topChartHtml=`<div class="chart-card" style="margin-top:16px;position:relative">
+      <button class="chart-expand-btn" onclick="openChartExpand('rank-top-chart')" title="Expandir gráfico">⛶ Expandir</button>
+      <div class="chart-title">Evolução mensal — ${top.pessoa.nome} (1º lugar)</div>
+      <div class="chart-sub">% de indicadores atingidos por mês em ${year}</div>
+      <div class="chart-wrap" style="height:160px"><canvas id="rank-top-chart"></canvas></div>
+    </div>`;
+    // dados para expand
+    const rankInd = {nome:'Atingimento',unidade:'%',sentido:'maior',metaPadrao:80,tolerancia:10};
+    _chartData['rank-top-chart'] = {
+      title:`Evolução mensal — ${top.pessoa.nome}`,
+      sub:`% de indicadores atingidos por mês em ${year}`,
+      ind: rankInd,
+      labels: MONTHS,
+      reals: mPcts,
+      metas: Array(12).fill(80),
+      year, months
+    };
+    setTimeout(()=>{
+      const el=document.getElementById('rank-top-chart');if(!el)return;
+      if(charts['rank-top'])charts['rank-top'].destroy();
+      // linha colorida ponto a ponto
+      charts['rank-top']=new Chart(el,{
+        type:'line',
+        data:{labels:MONTHS,datasets:[{
+          data:mPcts,
+          borderColor:'#1D7A5A',borderWidth:2,
+          pointRadius:5,
+          pointBackgroundColor:mPcts.map(v=>v===null?'transparent':v>=80?'#1D7A5A':v>=60?'#946200':'#B83B2A'),
+          pointBorderColor:mPcts.map(v=>v===null?'transparent':v>=80?'#1D7A5A':v>=60?'#946200':'#B83B2A'),
+          fill:true,backgroundColor:'rgba(29,122,90,.06)',tension:.3,spanGaps:true
+        }]},
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+          scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{min:0,max:105,ticks:{font:{size:10},callback:v=>v+'%'},grid:{color:'rgba(128,128,128,.08)'}}}}
+      });
+    },80);
+  }
+
+  container.innerHTML=`
+  <div class="table-wrap">
+    <div class="table-toolbar"><h3>Ranking de atingimento — ${TEAMS[team]}</h3><div style="font-size:11px;color:var(--text3)">${inds.length} indicadores · ${viewMode==='month'?MONTHS[selMonth]+'/'+year:'Ano '+year}</div></div>
+    <div>${rankHtml}</div>
+  </div>
+  ${topChartHtml}`;
+}
+
+// ─── CONFIG INDICADORES ────────────────────────────────────
+function renderConfigIndicadores(){
+  const pg=document.getElementById('page-config-indicadores');
+  const filter=pg.dataset.team||'all';
+  pg.innerHTML=`
+  <div class="page-header"><div class="page-title">Indicadores e metas</div><div class="page-sub">Configure escopo, meta padrão e tolerância de cada indicador</div></div>
+  <div style="margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <select onchange="document.getElementById('page-config-indicadores').dataset.team=this.value;renderConfigIndicadores()">
+      <option value="all" ${filter==='all'?'selected':''}>Todas as equipes</option>
+      ${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}" ${k===filter?'selected':''}>${v}</option>`).join('')}
+    </select>
+    <button class="btn btn-primary btn-sm" onclick="openModalIndicador()">+ Novo indicador</button>
+    <div style="margin-left:auto;font-size:11px;color:var(--text3)">
+      <span class="badge badge-purple">Membro</span> individual &nbsp;
+      <span class="badge badge-ok">Equipe</span> consolidado &nbsp;
+      <span class="badge badge-neu">Ambos</span>
+    </div>
+  </div>
+  <div class="ind-grid">
+    ${DB.indicadores.filter(i=>filter==='all'||i.team===filter).map(ind=>`
+    <div class="ind-config">
+      <div class="ind-config-header">
+        <div>
+          <div class="ind-config-name">${ind.nome}</div>
+          <div class="ind-config-team">${TEAMS[ind.team]} · ${ind.unidade} · ${ind.sentido==='maior'?'▲':'▼'}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+          <label class="toggle"><input type="checkbox" ${ind.ativo?'checked':''} onchange="DB.indicadores.find(x=>x.id==='${ind.id}').ativo=this.checked;saveDB()"><span class="toggle-slider"></span></label>
+          <span class="badge ${ind.escopo==='membro'?'badge-purple':ind.escopo==='equipe'?'badge-ok':'badge-neu'}">${ind.escopo==='membro'?'Membro':ind.escopo==='equipe'?'Equipe':'Ambos'}</span>
+        </div>
+      </div>
+      <div class="field-row"><label>Meta padrão</label><input type="number" value="${ind.metaPadrao}" step="any" onchange="DB.indicadores.find(x=>x.id==='${ind.id}').metaPadrao=parseFloat(this.value);saveDB();showToast('Salvo')" style="width:100px"></div>
+      <div class="field-row"><label>Tolerância (%)</label><input type="number" value="${ind.tolerancia}" min="0" max="50" onchange="DB.indicadores.find(x=>x.id==='${ind.id}').tolerancia=parseFloat(this.value);saveDB();showToast('Salvo')" style="width:100px"></div>
+      <div class="divider"></div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm" onclick="openModalIndicador('${ind.id}')">Editar</button>
+        <button class="btn btn-sm btn-danger" onclick="if(confirm('Remover?')){DB.indicadores=DB.indicadores.filter(x=>x.id!=='${ind.id}');saveDB();renderConfigIndicadores();showToast('Removido')}">Remover</button>
+      </div>
+    </div>`).join('')||`<div class="empty" style="grid-column:1/-1"><div class="empty-icon">📊</div><p>Nenhum indicador.</p></div>`}
+  </div>`;
+}
+function openModalIndicador(id){
+  const ind=id?DB.indicadores.find(x=>x.id===id):null;
+  document.getElementById('modal-content').innerHTML=`
+  <div class="modal-title">${ind?'Editar indicador':'Novo indicador'}</div>
+  <div class="form-field"><label>Nome</label><input type="text" id="ii-nome" value="${ind?.nome||''}" placeholder="ex: Chamados resolvidos"></div>
+  <div class="form-row">
+    <div class="form-field"><label>Equipe</label><select id="ii-team">${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}" ${ind?.team===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div class="form-field"><label>Unidade</label><input type="text" id="ii-unidade" value="${ind?.unidade||''}" placeholder="%, un, min"></div>
+  </div>
+  <div class="form-row">
+    <div class="form-field"><label>Sentido</label><select id="ii-sentido"><option value="maior" ${ind?.sentido==='maior'?'selected':''}>▲ Maior = melhor</option><option value="menor" ${ind?.sentido==='menor'?'selected':''}>▼ Menor = melhor</option></select></div>
+    <div class="form-field"><label>Escopo</label><select id="ii-escopo">
+      <option value="equipe" ${ind?.escopo==='equipe'?'selected':''}>Equipe (consolidado)</option>
+      <option value="membro" ${ind?.escopo==='membro'?'selected':''}>Membro (individual)</option>
+      <option value="ambos" ${ind?.escopo==='ambos'?'selected':''}>Ambos</option>
+    </select></div>
+  </div>
+  <div class="form-row">
+    <div class="form-field"><label>Meta padrão</label><input type="number" id="ii-meta" value="${ind?.metaPadrao||''}" step="any"></div>
+    <div class="form-field"><label>Tolerância (%)</label><input type="number" id="ii-tol" value="${ind?.tolerancia??5}" min="0" max="50"></div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveIndicador('${id||''}')">Salvar</button>
+  </div>`;
+  openModal();
+}
+function saveIndicador(id){
+  const nome=document.getElementById('ii-nome').value.trim();
+  if(!nome){alert('Informe o nome');return;}
+  const data={nome,team:document.getElementById('ii-team').value,unidade:document.getElementById('ii-unidade').value.trim()||'un',sentido:document.getElementById('ii-sentido').value,escopo:document.getElementById('ii-escopo').value,metaPadrao:parseFloat(document.getElementById('ii-meta').value)||0,tolerancia:parseFloat(document.getElementById('ii-tol').value)||5,ativo:true};
+  if(id){const ind=DB.indicadores.find(x=>x.id===id);if(ind)Object.assign(ind,data);}
+  else{data.id='ind_'+Date.now();DB.indicadores.push(data);}
+  saveDB();closeModal();renderConfigIndicadores();showToast('Indicador salvo');
+}
+
+// ─── CONFIG PERÍODOS ───────────────────────────────────────
+function renderPeriodos(){
+  const pg=document.getElementById('page-config-periodos');
+  pg.innerHTML=`
+  <div class="page-header"><div class="page-title">Períodos</div><div class="page-sub">Gerencie anos e meses disponíveis para lançamento</div></div>
+  <div class="table-wrap">
+    <div class="table-toolbar"><h3>Anos configurados</h3><button class="btn btn-primary btn-sm" onclick="addYear()">+ Adicionar ano</button></div>
+    <table><thead><tr><th>Ano</th><th>Meses ativos</th><th>Ações</th></tr></thead>
+    <tbody>${DB.periodos.sort((a,b)=>b.year-a.year).map(p=>`
+      <tr>
+        <td style="font-weight:600;font-size:14px">${p.year}</td>
+        <td><div style="display:flex;gap:4px;flex-wrap:wrap">
+          ${MONTHS.map((m,i)=>`<label style="display:flex;align-items:center;gap:3px;font-size:11px;cursor:pointer;padding:2px 6px;border-radius:4px;border:1px solid ${p.months.includes(i)?'var(--accent)':'var(--border)'};background:${p.months.includes(i)?'var(--accent-light)':'transparent'};color:${p.months.includes(i)?'var(--accent)':'var(--text3)'}">
+            <input type="checkbox" style="display:none" ${p.months.includes(i)?'checked':''} onchange="toggleMonth(${p.year},${i},this.checked)"> ${m}
+          </label>`).join('')}
+        </div></td>
+        <td><button class="btn btn-sm btn-danger" onclick="removeYear(${p.year})">Remover</button></td>
+      </tr>`).join('')||'<tr><td colspan=3 style="text-align:center;padding:24px;color:var(--text3)">Nenhum período</td></tr>'}
+    </tbody></table>
+  </div>`;
+}
+function addYear(){
+  const yr=prompt('Informe o ano:',new Date().getFullYear()+1);
+  if(!yr)return;const y=parseInt(yr);
+  if(isNaN(y)||DB.periodos.find(p=>p.year===y)){alert('Ano inválido ou já existente');return;}
+  DB.periodos.push({year:y,months:[0,1,2,3,4,5,6,7,8,9,10,11]});
+  saveDB();renderPeriodos();showToast('Ano '+y+' adicionado');
+}
+function removeYear(year){
+  if(!confirm('Remover o ano '+year+'?'))return;
+  DB.periodos=DB.periodos.filter(p=>p.year!==year);
+  saveDB();renderPeriodos();showToast('Removido');
+}
+function toggleMonth(year,month,val){
+  const p=DB.periodos.find(p=>p.year===year);if(!p)return;
+  if(val&&!p.months.includes(month))p.months.push(month);
+  if(!val)p.months=p.months.filter(m=>m!==month);
+  saveDB();renderPeriodos();
+}
+
+// ─── MODAL ─────────────────────────────────────────────────
+function openModal(){document.getElementById('modal-bg').classList.add('open');}
+function closeModal(){document.getElementById('modal-bg').classList.remove('open');}
+document.getElementById('modal-bg').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+
+// ─── EXPORT / IMPORT ───────────────────────────────────────
+function exportData(){
+  const blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`metas_ti_${new Date().toISOString().slice(0,10)}.json`;a.click();
+  showToast('Exportado!');
+}
+function importData(){if(!confirm('Importar substituirá todos os dados. Continuar?'))return;document.getElementById('file-import').click();}
+function doImport(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{try{DB=JSON.parse(ev.target.result);saveDB();updateAlertBadge();showToast('Importado!');renderPage(document.querySelector('.nav-item.active').dataset.page);}catch(err){alert('Arquivo inválido');}};
+  reader.readAsText(file);e.target.value='';
+}
+
+// ─── TOAST ─────────────────────────────────────────────────
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+
+// ─── INIT ──────────────────────────────────────────────────
+loadDB();
+updateAlertBadge();
+renderDashboard();
+</script>
+</body>
+</html>

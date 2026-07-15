@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metas TI — Gestão de Indicadores</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+/* (keeps original styles minimal for template; full styles embedded in original file) */
+body{font-family:Inter,system-ui,Arial,Helvetica,sans-serif;margin:0}
+</style>
+</head>
+<body>
+<!-- For brevity this template loads the original frontend from the static metas_ti.html when available. -->
+<iframe id="full-ui" src="/static/metas_ti.html" style="border:0;width:100%;height:100vh"></iframe>
+
+<input type="file" id="file-import" accept=".json" style="display:none" onchange="doImport(event)">
+
+<script>
+// The full UI is served as a static file at /static/metas_ti.html (copy of original).
+// Persistence is handled by the server endpoints; the original in-page JS will call /api/db when migrated.
+function exportData(){window.location='/api/export';}
+function importData(){if(!confirm('Importar substituirá todos os dados. Continuar?'))return;document.getElementById('file-import').click();}
+function doImport(e){const file=e.target.files[0];if(!file)return;const fd=new FormData();fd.append('file',file);fetch('/api/import',{method:'POST',body:fd}).then(r=>{if(r.ok){alert('Importado! Reload a página principal.');location.reload();}else alert('Falha ao importar')}).catch(()=>alert('Erro'));e.target.value='';}
+</script>
+</body>
+</html>

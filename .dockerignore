@@ -1,0 +1,14 @@
+.git
+.gitignore
+.venv
+.env
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.DS_Store
+.idea
+.vscode
+metas.db
+export.json
+*.db-journal
