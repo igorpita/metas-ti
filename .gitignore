@@ -42,7 +42,11 @@ venv.bak/
 # Database
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
 metas.db
+data/
+.secret_key
 
 # Docker
 .docker/

@@ -178,7 +178,23 @@ tr:hover td{background:var(--surface2)}
 .form-field input,.form-field select{width:100%}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .modal-footer{display:flex;gap:8px;margin-top:20px;justify-content:flex-end}
-@media(max-width:720px){.shell{grid-template-columns:1fr}.sidebar{position:static;height:auto}.main{padding:16px}.chart-grid{grid-template-columns:1fr}}
+/* estilos competências */
+.badge-essencial{background:var(--red-light);color:var(--red)}
+.badge-importante{background:var(--accent-light);color:var(--accent)}
+.badge-regra{background:var(--purple-light);color:var(--purple)}
+.comp-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:12px;transition:all .15s}
+.comp-card:hover{border-color:var(--border2)}
+.comp-title{font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.comp-sub{font-size:11px;color:var(--text2);margin-bottom:10px}
+.comp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--surface2);padding:10px 12px;border-radius:var(--radius);font-size:11px;margin-bottom:10px}
+.level-meter{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600}
+.level-pill{width:14px;height:6px;border-radius:3px;background:var(--border2)}
+.level-pill.active-0{background:var(--text3)}
+.level-pill.active-1{background:var(--amber)}
+.level-pill.active-2{background:var(--accent)}
+.level-pill.active-3{background:var(--green)}
+.level-pill.active-4{background:var(--purple)}
+@media(max-width:720px){.shell{grid-template-columns:1fr}.sidebar{position:static;height:auto}.main{padding:16px}.chart-grid{grid-template-columns:1fr}.comp-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -202,8 +218,10 @@ tr:hover td{background:var(--surface2)}
     <div class="nav-item" data-page="lancamento-sub"><span class="nav-dot"></span>Subgerente</div>
   </div>
   <div class="nav-section">
-    <div class="nav-label">Pessoas</div>
+    <div class="nav-label">Pessoas & Competências</div>
     <div class="nav-item" data-page="pessoas"><span class="nav-dot"></span>Membros da equipe</div>
+    <div class="nav-item" data-page="matriz-competencias"><span class="nav-dot"></span>Matriz de competências</div>
+    <div class="nav-item" data-page="avaliar-competencias"><span class="nav-dot"></span>Avaliação & Gaps</div>
     <div class="nav-item" data-page="ranking"><span class="nav-dot"></span>Ranking</div>
     <div class="nav-item" data-page="ficha"><span class="nav-dot"></span>Ficha individual</div>
   </div>
@@ -211,13 +229,22 @@ tr:hover td{background:var(--surface2)}
     <div class="nav-label">Configuração</div>
     <div class="nav-item" data-page="config-indicadores"><span class="nav-dot"></span>Indicadores e metas</div>
     <div class="nav-item" data-page="config-periodos"><span class="nav-dot"></span>Períodos</div>
+    <div class="nav-item" data-page="config-glpi"><span class="nav-dot"></span>Integração GLPI ⚡</div>
+    <div class="nav-item" id="nav-item-users" data-page="config-usuarios" style="display:none"><span class="nav-dot"></span>Gestão de Usuários</div>
   </div>
   <div class="sidebar-footer">
+    <div id="user-badge-box" style="margin-bottom:10px;padding:8px;background:var(--surface2);border-radius:var(--radius);display:flex;align-items:center;justify-content:space-between">
+      <div style="overflow:hidden">
+        <div id="user-display-name" style="font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;text-overflow:ellipsis;overflow:hidden">...</div>
+        <div id="user-display-role" style="font-size:10px;color:var(--text3);text-transform:capitalize">...</div>
+      </div>
+      <button class="btn btn-sm btn-danger" onclick="logoutUser()" style="padding:3px 8px;font-size:10px;flex-shrink:0">Sair</button>
+    </div>
     <div style="display:flex;gap:6px">
       <button class="btn btn-sm" onclick="exportData()">Exportar</button>
       <button class="btn btn-sm" onclick="importData()">Importar</button>
     </div>
-    <div style="font-size:10px;color:var(--text3);margin-top:8px">Dados salvos no navegador</div>
+    <div style="font-size:10px;color:var(--text3);margin-top:8px">Conectado ao SQLite</div>
   </div>
 </aside>
 <main class="main">
@@ -229,10 +256,14 @@ tr:hover td{background:var(--surface2)}
   <div class="page" id="page-lancamento-n2infra"></div>
   <div class="page" id="page-lancamento-sub"></div>
   <div class="page" id="page-pessoas"></div>
+  <div class="page" id="page-matriz-competencias"></div>
+  <div class="page" id="page-avaliar-competencias"></div>
   <div class="page" id="page-ranking"></div>
   <div class="page" id="page-ficha"></div>
   <div class="page" id="page-config-indicadores"></div>
   <div class="page" id="page-config-periodos"></div>
+  <div class="page" id="page-config-glpi"></div>
+  <div class="page" id="page-config-usuarios"></div>
 </main>
 </div>
 <div class="toast" id="toast"></div>
@@ -262,25 +293,153 @@ const TEAMS={n1:'Suporte N1',field:'Field',n2sis:'N2 Sistemas',n2infra:'N2 Infra
 const AVATAR_COLORS=['#1F5FA6','#1D7A5A','#946200','#B83B2A','#5B3FA6','#0E7490','#065F46','#92400E'];
 
 // ─── DB ────────────────────────────────────────────────────
-let DB={indicadores:[],periodos:[],valores:{},pessoas:[]};
-// valores key: "scope|id|year|month"  scope= team|pessoa
-// pessoa: {id,nome,team,ativo,cor,cargo}
-// indicador: {id,team,nome,unidade,sentido,metaPadrao,tolerancia,ativo,escopo:'equipe'|'membro'|'ambos'}
+let DB={indicadores:[],periodos:[],valores:{},pessoas:[],competencias:[],avaliacoes_competencias:{}};
+
+const DEFAULT_COMPETENCIAS = [
+  {id:'comp_1',tipo:'Função',funcao:'Gerente de TI',colaborador:'Igor',equipe:'Gestão estratégica',competencia:'Estratégia e planejamento de TI',categoria:'Gestão',conhecimento_previo:'Planejamento estratégico, gestão de portfólio, priorização e análise de riscos',conhecimento_ambiente:'Objetivos institucionais, prioridades da OAB-BA, restrições e planejamento interno',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Plano de TI aprovado e acompanhado',observacoes:''},
+  {id:'comp_2',tipo:'Função',funcao:'Gerente de TI',colaborador:'Igor',equipe:'Gestão estratégica',competencia:'Gestão orçamentária e fornecedores',categoria:'Gestão',conhecimento_previo:'Orçamento, contratação, análise de custo-benefício e negociação',conhecimento_ambiente:'Contratos, fornecedores, orçamento e regras administrativas da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Processo de contratação ou análise de investimento',observacoes:''},
+  {id:'comp_3',tipo:'Função',funcao:'Gerente de TI',colaborador:'Igor',equipe:'Governança',competencia:'Governança, políticas e riscos',categoria:'Governança',conhecimento_previo:'Gestão de riscos, políticas, continuidade e segurança',conhecimento_ambiente:'Políticas, riscos institucionais, ativos críticos e governança da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Política, matriz de riscos ou plano de continuidade',observacoes:''},
+  {id:'comp_4',tipo:'Função',funcao:'Subgerente de TI',colaborador:'Miguel',equipe:'Coordenação operacional',competencia:'Gestão integrada da operação',categoria:'Gestão',conhecimento_previo:'Gestão de operações, priorização, indicadores e resolução de conflitos',conhecimento_ambiente:'Filas N1/N2, SLAs, backlog, prioridades e dependências entre equipes',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Reunião operacional e plano de ação',observacoes:''},
+  {id:'comp_5',tipo:'Função',funcao:'Subgerente de TI',colaborador:'Miguel',equipe:'Coordenação operacional',competencia:'Gestão de incidentes críticos',categoria:'Processo',conhecimento_previo:'Major incident, comunicação, escalonamento e análise de impacto',conhecimento_ambiente:'Fluxo interno, contatos, serviços críticos e cadeia Igor-Analistas',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Registro e condução de incidente crítico',observacoes:''},
+  {id:'comp_6',tipo:'Função',funcao:'Subgerente de TI',colaborador:'Miguel',equipe:'Coordenação operacional',competencia:'Indicadores e acompanhamento',categoria:'Processo',conhecimento_previo:'SLA, backlog, produtividade, disponibilidade e tendências',conhecimento_ambiente:'Indicadores utilizados no GLPI/Metabase e metas da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Dashboard e reunião de acompanhamento',observacoes:''},
+  {id:'comp_7',tipo:'Função',funcao:'Analista de TI',colaborador:'Antoniel',equipe:'Suporte/N1/Field',competencia:'Liderança operacional',categoria:'Gestão',conhecimento_previo:'Distribuição de tarefas, feedback, acompanhamento e priorização',conhecimento_ambiente:'Responsabilidades dos técnicos, estagiários, filas e escalonamentos da equipe',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Escala, distribuição e acompanhamento de demandas',observacoes:''},
+  {id:'comp_8',tipo:'Função',funcao:'Analista de TI',colaborador:'Antoniel',equipe:'Suporte/N1/Field',competencia:'Gestão de atendimento e SLA',categoria:'ITSM',conhecimento_previo:'ITIL, catálogo, incidentes, requisições, SLA e qualidade de registros',conhecimento_ambiente:'Categorias, prioridades, filas, procedimentos e indicadores do GLPI',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Melhoria comprovada de fila ou SLA',observacoes:''},
+  {id:'comp_9',tipo:'Função',funcao:'Analista de TI',colaborador:'Antoniel',equipe:'Suporte/N1/Field',competencia:'Diagnóstico avançado de suporte',categoria:'Técnica',conhecimento_previo:'Troubleshooting de hardware, software, redes locais e sistemas operacionais',conhecimento_ambiente:'Padrões de equipamentos, softwares, unidades e procedimentos OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Resolução de chamado complexo',observacoes:''},
+  {id:'comp_10',tipo:'Função',funcao:'Analista de TI',colaborador:'Antoniel',equipe:'Suporte/N1/Field',competencia:'Gestão de Field',categoria:'Operacional',conhecimento_previo:'Planejamento de visitas, logística, inventário e atendimento presencial',conhecimento_ambiente:'Subseções, rotas, contatos, equipamentos e particularidades das unidades',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Relatório de visita e plano de atendimento',observacoes:''},
+  {id:'comp_11',tipo:'Função',funcao:'Analista de TI',colaborador:'Alisson',equipe:'Infraestrutura e Segurança',competencia:'Liderança técnica',categoria:'Gestão',conhecimento_previo:'Coordenação de equipe, definição de padrões e revisão técnica',conhecimento_ambiente:'Responsabilidades da equipe, mudanças autorizadas e arquitetura vigente',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Procedimento técnico ou revisão de atividade',observacoes:''},
+  {id:'comp_12',tipo:'Função',funcao:'Analista de TI',colaborador:'Alisson',equipe:'Infraestrutura e Segurança',competencia:'Redes',categoria:'Técnica',conhecimento_previo:'TCP/IP, VLAN, roteamento, DNS, DHCP, firewall, Wi-Fi e troubleshooting',conhecimento_ambiente:'Topologia, links, switches, firewalls, Wi-Fi e unidades da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Diagrama atualizado e resolução de incidente',observacoes:''},
+  {id:'comp_13',tipo:'Função',funcao:'Analista de TI',colaborador:'Alisson',equipe:'Infraestrutura e Segurança',competencia:'Servidores e sistemas operacionais',categoria:'Técnica',conhecimento_previo:'Linux/Windows Server, serviços, logs, permissões, hardening e diagnóstico',conhecimento_ambiente:'Servidores, padrões, acessos, serviços críticos e janelas de manutenção',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Manutenção documentada e segura',observacoes:''},
+  {id:'comp_14',tipo:'Função',funcao:'Analista de TI',colaborador:'Alisson',equipe:'Infraestrutura e Segurança',competencia:'Backup e continuidade',categoria:'Técnica',conhecimento_previo:'RPO, RTO, retenção, cópia externa, restauração e testes',conhecimento_ambiente:'Ferramentas, destinos, políticas e plano de recuperação da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Teste de restauração documentado',observacoes:''},
+  {id:'comp_15',tipo:'Função',funcao:'Analista de TI',colaborador:'Alisson',equipe:'Infraestrutura e Segurança',competencia:'Segurança e vulnerabilidades',categoria:'Segurança',conhecimento_previo:'Patching, hardening, vulnerabilidades, controle de acesso e resposta a incidentes',conhecimento_ambiente:'Ativos críticos, riscos, políticas, responsáveis e fluxo de incidentes',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Tratamento de vulnerabilidade ou incidente',observacoes:''},
+  {id:'comp_16',tipo:'Função',funcao:'Analista de TI',colaborador:'Jorge',equipe:'Sistemas',competencia:'Liderança técnica de sistemas',categoria:'Gestão',conhecimento_previo:'Gestão de equipe, padrões de desenvolvimento, revisão e priorização',conhecimento_ambiente:'Sistemas sob responsabilidade, fornecedores, filas e prioridades da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Backlog priorizado e revisão técnica',observacoes:''},
+  {id:'comp_17',tipo:'Função',funcao:'Analista de TI',colaborador:'Jorge',equipe:'Sistemas',competencia:'Sustentação de aplicações',categoria:'Técnica',conhecimento_previo:'Análise de incidentes, logs, configuração, testes e causa-raiz',conhecimento_ambiente:'Sistemas corporativos, fluxos de negócio, dependências e procedimentos internos',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Incidente resolvido e documentado',observacoes:''},
+  {id:'comp_18',tipo:'Função',funcao:'Analista de TI',colaborador:'Jorge',equipe:'Sistemas',competencia:'Desenvolvimento e APIs',categoria:'Técnica',conhecimento_previo:'Programação, SQL, Git, HTTP, JSON, autenticação, APIs e testes',conhecimento_ambiente:'Padrões de código, ambientes, integrações, APIs e regras de mudança da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Pull request, API ou automação documentada',observacoes:''},
+  {id:'comp_19',tipo:'Função',funcao:'Analista de TI',colaborador:'Jorge',equipe:'Sistemas',competencia:'Integrações e automações',categoria:'Técnica',conhecimento_previo:'Webhooks, n8n, tratamento de erros, observabilidade e segurança de integrações',conhecimento_ambiente:'GLPI, Chatwoot, n8n, MCP e fluxos autorizados no ambiente OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:3,nivel_alvo_ambiente:3,evidencia:'Integração funcional com logs',observacoes:''},
+  {id:'comp_20',tipo:'Função',funcao:'Técnico de Informática',colaborador:'Jamile/Gerson/Hebton/Anderson',equipe:'Suporte/N1/Field',competencia:'Atendimento ao usuário',categoria:'Comportamental',conhecimento_previo:'Comunicação clara, escuta ativa, empatia e registro objetivo',conhecimento_ambiente:'Canais de atendimento, públicos, padrões e procedimentos da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Chamados bem registrados e feedback positivo',observacoes:''},
+  {id:'comp_21',tipo:'Função',funcao:'Técnico de Informática',colaborador:'Jamile/Gerson/Hebton/Anderson',equipe:'Suporte/N1/Field',competencia:'Estações e periféricos',categoria:'Técnica',conhecimento_previo:'Windows, drivers, softwares, impressoras, rede local e diagnóstico',conhecimento_ambiente:'Imagem, softwares homologados, inventário e padrões de equipamentos',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Atendimento resolvido conforme procedimento',observacoes:''},
+  {id:'comp_22',tipo:'Função',funcao:'Técnico de Informática',colaborador:'Jamile/Gerson/Hebton/Anderson',equipe:'Suporte/N1/Field',competencia:'GLPI e procedimentos',categoria:'Processo',conhecimento_previo:'Registro, classificação, atribuição, acompanhamento e encerramento',conhecimento_ambiente:'Categorias, filas, formulários, SLAs e base de conhecimento',obrigatoriedade:'Essencial',nivel_alvo_previo:1,nivel_alvo_ambiente:3,evidencia:'Chamados completos e corretamente classificados',observacoes:''},
+  {id:'comp_23',tipo:'Função',funcao:'Técnico de Informática',colaborador:'Gustavo',equipe:'Infraestrutura e Segurança',competencia:'Redes e conectividade',categoria:'Técnica',conhecimento_previo:'Cabeamento, TCP/IP, VLAN, Wi-Fi e diagnóstico básico',conhecimento_ambiente:'Topologia, equipamentos, links e padrões das unidades OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Teste ou correção documentada',observacoes:''},
+  {id:'comp_24',tipo:'Função',funcao:'Técnico de Informática',colaborador:'Gustavo',equipe:'Infraestrutura e Segurança',competencia:'Servidores e infraestrutura',categoria:'Técnica',conhecimento_previo:'Sistemas operacionais, racks, nobreak, virtualização e manutenção',conhecimento_ambiente:'Servidores, ambientes, acessos e procedimentos de mudança',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Execução acompanhada e registrada',observacoes:''},
+  {id:'comp_25',tipo:'Função',funcao:'Técnico de Informática',colaborador:'Gustavo',equipe:'Infraestrutura e Segurança',competencia:'Backup e segurança operacional',categoria:'Técnica',conhecimento_previo:'Rotinas de backup, permissões, patching e princípios de segurança',conhecimento_ambiente:'Rotinas, destinos, alertas e procedimentos definidos por Alisson',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Checklist ou teste executado',observacoes:''},
+  {id:'comp_26',tipo:'Função',funcao:'Técnico de Sistemas',colaborador:'Vitor/Caio/Leonardo',equipe:'Sistemas',competencia:'Sustentação de sistemas',categoria:'Técnica',conhecimento_previo:'Análise de erros, configuração, testes, SQL básico e documentação',conhecimento_ambiente:'Sistemas corporativos, regras de negócio, fornecedores e fluxos internos',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Chamado de sistema resolvido',observacoes:''},
+  {id:'comp_27',tipo:'Função',funcao:'Técnico de Sistemas',colaborador:'Vitor/Caio/Leonardo',equipe:'Sistemas',competencia:'Scripts, integrações e automações',categoria:'Técnica',conhecimento_previo:'Lógica, SQL, APIs, JSON, scripts e tratamento de erros',conhecimento_ambiente:'Ambientes, APIs, integrações e autorizações da OAB-BA',obrigatoriedade:'Importante',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Script ou integração com validação',observacoes:''},
+  {id:'comp_28',tipo:'Função',funcao:'Técnico de Sistemas',colaborador:'Vitor/Caio/Leonardo',equipe:'Sistemas',competencia:'Escalonamento correto',categoria:'Processo',conhecimento_previo:'Identificação de causa em aplicação, infraestrutura ou atendimento',conhecimento_ambiente:'Limites entre Jorge, Alisson e Antoniel e regra de owner do chamado',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Chamado escalado com diagnóstico e owner',observacoes:''},
+  {id:'comp_29',tipo:'Função',funcao:'Estagiário',colaborador:'Lucas/Cleiton/Rafael/Anna',equipe:'Suporte/N1/Field',competencia:'Atendimento e documentação',categoria:'Comportamental',conhecimento_previo:'Comunicação, organização, registro e aprendizagem',conhecimento_ambiente:'GLPI, procedimentos, canais e supervisores responsáveis',obrigatoriedade:'Essencial',nivel_alvo_previo:1,nivel_alvo_ambiente:2,evidencia:'Atividade registrada e revisada',observacoes:''},
+  {id:'comp_30',tipo:'Função',funcao:'Estagiário',colaborador:'Lucas/Cleiton/Rafael/Anna',equipe:'Suporte/N1/Field',competencia:'Preparação e inventário',categoria:'Técnica',conhecimento_previo:'Noções de hardware, software, inventário e segurança básica',conhecimento_ambiente:'Padrões de equipamentos, etiquetas, inventário e checklists internos',obrigatoriedade:'Essencial',nivel_alvo_previo:1,nivel_alvo_ambiente:2,evidencia:'Checklist concluído com supervisão',observacoes:''},
+  {id:'comp_31',tipo:'Função',funcao:'Estagiário',colaborador:'Lucas/Cleiton/Rafael/Anna',equipe:'Sistemas',competencia:'Desenvolvimento supervisionado',categoria:'Técnica',conhecimento_previo:'Lógica, programação, Git, SQL ou APIs conforme a equipe',conhecimento_ambiente:'Ambientes de desenvolvimento, padrões de código e regras de publicação',obrigatoriedade:'Importante',nivel_alvo_previo:1,nivel_alvo_ambiente:2,evidencia:'Entrega revisada por técnico ou analista',observacoes:''},
+  {id:'comp_32',tipo:'Regra',funcao:'Todas',colaborador:'Todos',equipe:'Governança',competencia:'Responsável pelo chamado',categoria:'Processo',conhecimento_previo:'Conhecer ownership, comunicação e rastreabilidade',conhecimento_ambiente:'Manter um responsável definido mesmo com apoio de outra equipe',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Chamado acompanhado até conclusão',observacoes:''},
+  {id:'comp_33',tipo:'Regra',funcao:'Todas',colaborador:'Todos',equipe:'Segurança',competencia:'Acesso e confidencialidade',categoria:'Segurança',conhecimento_previo:'Menor privilégio, senhas, phishing e proteção de dados',conhecimento_ambiente:'Procedimentos de acesso, sistemas autorizados e regras internas da OAB-BA',obrigatoriedade:'Essencial',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Uso correto de acessos e ausência de não conformidades',observacoes:''},
+  {id:'comp_34',tipo:'Regra',funcao:'Todas',colaborador:'Todos',equipe:'Documentação',competencia:'Base de conhecimento',categoria:'Processo',conhecimento_previo:'Elaboração de procedimentos, evidências e histórico técnico',conhecimento_ambiente:'Local, padrão, revisão e classificação da documentação OAB-BA',obrigatoriedade:'Importante',nivel_alvo_previo:2,nivel_alvo_ambiente:3,evidencia:'Procedimento atualizado',observacoes:''}
+];
 
 const charts={};
 let currentFichaId=null;
+let CURRENT_USER=null;
+let saveTimeout=null;
 
-function saveDB(){localStorage.setItem('metas_ti_v3',JSON.stringify(DB));}
-function loadDB(){
-  const r=localStorage.getItem('metas_ti_v3');
-  // migração de versão antiga
-  const old=localStorage.getItem('metas_ti_v2');
-  if(r){try{DB=JSON.parse(r);}catch(e){}}
-  else if(old){try{const o=JSON.parse(old);DB.indicadores=o.indicadores||[];DB.periodos=o.periodos||[];DB.valores=o.valores||{};DB.pessoas=[];}catch(e){}}
-  if(!DB.indicadores||!DB.indicadores.length) initDefault();
-  // garantir campo escopo
-  DB.indicadores.forEach(i=>{if(!i.escopo)i.escopo='equipe';});
-  if(!DB.pessoas)DB.pessoas=[];
+async function checkAuthUser(){
+  try {
+    const res = await fetch('/api/me');
+    if (res.status === 401) {
+      window.top.location.href = '/login';
+      return false;
+    }
+    if (res.ok) {
+      CURRENT_USER = await res.json();
+      updateUserBadgeUI();
+      return true;
+    }
+  } catch (e) {
+    console.error('Erro ao verificar autenticação:', e);
+  }
+  return false;
+}
+
+function updateUserBadgeUI(){
+  if (!CURRENT_USER) return;
+  const nameEl = document.getElementById('user-display-name');
+  const roleEl = document.getElementById('user-display-role');
+  const usersNav = document.getElementById('nav-item-users');
+  if (nameEl) nameEl.textContent = CURRENT_USER.nome;
+  if (roleEl) roleEl.textContent = CURRENT_USER.role;
+  if (usersNav) {
+    usersNav.style.display = (CURRENT_USER.role === 'admin' || CURRENT_USER.role === 'gestor') ? 'flex' : 'none';
+  }
+}
+
+async function logoutUser(){
+  try {
+    await fetch('/api/logout', { method: 'POST' });
+  } catch (e) {}
+  window.top.location.href = '/login';
+}
+
+function saveDB(){
+  localStorage.setItem('metas_ti_v3', JSON.stringify(DB));
+  if (saveTimeout) clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(syncDBToServer, 350);
+}
+
+async function syncDBToServer(){
+  try {
+    const res = await fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(DB)
+    });
+    if (res.status === 401) {
+      window.top.location.href = '/login';
+      return;
+    }
+    if (res.status === 403) {
+      showToast('Perfil visualizador: edições não salvas no servidor');
+    }
+  } catch (e) {
+    console.error('Erro ao sincronizar com SQLite:', e);
+  }
+}
+
+async function loadDB(){
+  const isAuth = await checkAuthUser();
+  if (!isAuth) return;
+
+  try {
+    const res = await fetch('/api/db');
+    if (res.status === 401) {
+      window.top.location.href = '/login';
+      return;
+    }
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.indicadores && data.indicadores.length > 0) {
+        DB = data;
+      } else {
+        loadDBLocalFallback();
+      }
+    } else {
+      loadDBLocalFallback();
+    }
+  } catch (e) {
+    console.warn('Erro ao carregar do SQLite server, usando fallback local:', e);
+    loadDBLocalFallback();
+  }
+
+  ensureDBDefaults();
+}
+
+function loadDBLocalFallback(){
+  const r = localStorage.getItem('metas_ti_v3');
+  const old = localStorage.getItem('metas_ti_v2');
+  if (r) { try { DB = JSON.parse(r); } catch(e) {} }
+  else if (old) { try { const o = JSON.parse(old); DB.indicadores = o.indicadores||[]; DB.periodos = o.periodos||[]; DB.valores = o.valores||{}; DB.pessoas = []; } catch(e) {} }
+}
+
+function ensureDBDefaults(){
+  if (!DB.indicadores || !DB.indicadores.length) initDefault();
+  DB.indicadores.forEach(i => { if(!i.escopo) i.escopo = 'equipe'; });
+  if (!DB.pessoas) DB.pessoas = [];
+  if (!DB.competencias || !DB.competencias.length) DB.competencias = JSON.parse(JSON.stringify(DEFAULT_COMPETENCIAS));
+  if (!DB.avaliacoes_competencias) DB.avaliacoes_competencias = {};
 }
 
 function initDefault(){
@@ -403,8 +562,8 @@ function collectAlertas(year){
         const v=getValue('p_'+p.id,ind.id,year,m);
         const meta=getMetaEfetiva(ind,'p_'+p.id,year,m);
         const st=getStatus(ind,v.realizado,meta);
-        if(st==='bad')alerts.push({level:'bad',tipo:'pessoa',nome:p.nome,team:TEAMS[p.team],indicador:ind.nome,mes:MONTHS[m],real:fmtVal(v.realizado,ind.unidade),meta:fmtVal(meta,ind.unidade),pessoaId:p.id});
-        else if(st==='warn')alerts.push({level:'warn',tipo:'pessoa',nome:p.nome,team:TEAMS[p.team],indicador:ind.nome,mes:MONTHS[m],real:fmtVal(v.realizado,ind.unidade),meta:fmtVal(meta,ind.unidade),pessoaId:p.id});
+        if(st==='bad')alerts.push({level:'bad',tipo:'pessoa',nome:p.nome,team:TEAMS[p.team]||'Sem equipe',indicador:ind.nome,mes:MONTHS[m],real:fmtVal(v.realizado,ind.unidade),meta:fmtVal(meta,ind.unidade),pessoaId:p.id});
+        else if(st==='warn')alerts.push({level:'warn',tipo:'pessoa',nome:p.nome,team:TEAMS[p.team]||'Sem equipe',indicador:ind.nome,mes:MONTHS[m],real:fmtVal(v.realizado,ind.unidade),meta:fmtVal(meta,ind.unidade),pessoaId:p.id});
       });
     });
   });
@@ -434,10 +593,14 @@ function renderPage(id){
   else if(id==='alertas')renderAlertas();
   else if(id.startsWith('lancamento-'))renderLancamento(id.replace('lancamento-',''));
   else if(id==='pessoas')renderPessoas();
+  else if(id==='matriz-competencias')renderMatrizCompetencias();
+  else if(id==='avaliar-competencias')renderAvaliarCompetencias(currentFichaId);
   else if(id==='ranking')renderRanking();
   else if(id==='ficha')renderFicha(currentFichaId);
   else if(id==='config-indicadores')renderConfigIndicadores();
   else if(id==='config-periodos')renderPeriodos();
+  else if(id==='config-glpi')renderConfigGLPI();
+  else if(id==='config-usuarios')renderConfigUsuarios();
 }
 function navigate(page,extra){
   if(extra)currentFichaId=extra;
@@ -446,6 +609,379 @@ function navigate(page,extra){
   document.querySelector(`[data-page="${page}"]`)?.classList.add('active');
   document.getElementById('page-'+page)?.classList.add('active');
   renderPage(page);
+}
+
+// ─── COMPETÊNCIAS ──────────────────────────────────────────
+const COMP_LEVEL_LABELS = ['0 - Nulo', '1 - Básico', '2 - Intermediário', '3 - Avançado', '4 - Especialista'];
+
+function renderLevelPills(val, target = 3) {
+  let pills = '';
+  for (let i = 0; i <= 4; i++) {
+    const activeCls = i <= val ? ` active-${val}` : '';
+    pills += `<span class="level-pill${activeCls}" title="Nível ${i}: ${COMP_LEVEL_LABELS[i]}"></span>`;
+  }
+  return `<span class="level-meter">${pills} <span style="margin-left:4px;color:var(--text2);font-size:10px">${val}/${target}</span></span>`;
+}
+
+function getCompetenciaEvalKey(personId, compId) {
+  return `${personId}|${compId}`;
+}
+
+function getAvaliacaoCompetencia(personId, compId) {
+  const key = getCompetenciaEvalKey(personId, compId);
+  return DB.avaliacoes_competencias[key] || {
+    nivel_atual_previo: 0,
+    nivel_atual_ambiente: 0,
+    plano_desenvolvimento: '',
+    evidencia_apresentada: '',
+    status_desenvolvimento: 'Em desenvolvimento',
+    data_ultima_avaliacao: ''
+  };
+}
+
+function getCompetenciasForPerson(person) {
+  if (!person) return [];
+  const cargoLower = (person.cargo || '').toLowerCase();
+  const teamLower = (person.team || '').toLowerCase();
+  const nameLower = (person.nome || '').toLowerCase();
+
+  return DB.competencias.filter(c => {
+    if (c.tipo === 'Regra' || c.funcao === 'Todas' || (c.colaborador || '').toLowerCase().includes('todos')) return true;
+    if (person.cargo && c.funcao && c.funcao.toLowerCase() === cargoLower) return true;
+    if (c.colaborador && nameLower && c.colaborador.toLowerCase().includes(nameLower)) return true;
+    if (c.equipe && teamLower && (
+      (teamLower.includes('n1') && c.equipe.toLowerCase().includes('suporte')) ||
+      (teamLower.includes('field') && c.equipe.toLowerCase().includes('field')) ||
+      (teamLower.includes('sis') && c.equipe.toLowerCase().includes('sistemas')) ||
+      (teamLower.includes('infra') && c.equipe.toLowerCase().includes('infraestrutura')) ||
+      (teamLower.includes('sub') && c.equipe.toLowerCase().includes('operacional'))
+    )) return true;
+    return false;
+  });
+}
+
+function renderMatrizCompetencias(){
+  const pg=document.getElementById('page-matriz-competencias');
+  const dominios = Array.from(new Set(DB.competencias.map(c=>c.equipe).filter(Boolean))).sort();
+  const funcoes = Array.from(new Set(DB.competencias.map(c=>c.funcao).filter(Boolean))).sort();
+
+  const selDom = pg.dataset.dom || 'all';
+  const selFunc = pg.dataset.func || 'all';
+  const selObrig = pg.dataset.obrig || 'all';
+  const query = (pg.dataset.query || '').toLowerCase();
+
+  let list = DB.competencias.filter(c=>{
+    if(selDom!=='all' && c.equipe!==selDom) return false;
+    if(selFunc!=='all' && c.funcao!==selFunc) return false;
+    if(selObrig!=='all' && c.obrigatoriedade!==selObrig) return false;
+    if(query && !`${c.competencia} ${c.categoria} ${c.conhecimento_previo} ${c.conhecimento_ambiente} ${c.colaborador}`.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div class="page-title">Matriz de Competências</div>
+    <div class="page-sub">Mapeamento de competências pré-existentes e específicas do ambiente OAB-BA por função</div>
+  </div>
+  <div class="period-bar" style="gap:8px;flex-wrap:wrap">
+    <select onchange="document.getElementById('page-matriz-competencias').dataset.dom=this.value;renderMatrizCompetencias()">
+      <option value="all" ${selDom==='all'?'selected':''}>Todos os Domínios</option>
+      ${dominios.map(d=>`<option value="${d}" ${d===selDom?'selected':''}>${d}</option>`).join('')}
+    </select>
+    <select onchange="document.getElementById('page-matriz-competencias').dataset.func=this.value;renderMatrizCompetencias()">
+      <option value="all" ${selFunc==='all'?'selected':''}>Todas as Funções</option>
+      ${funcoes.map(f=>`<option value="${f}" ${f===selFunc?'selected':''}>${f}</option>`).join('')}
+    </select>
+    <select onchange="document.getElementById('page-matriz-competencias').dataset.obrig=this.value;renderMatrizCompetencias()">
+      <option value="all" ${selObrig==='all'?'selected':''}>Todas as Obrigatoriedades</option>
+      <option value="Essencial" ${selObrig==='Essencial'?'selected':''}>Essencial</option>
+      <option value="Importante" ${selObrig==='Importante'?'selected':''}>Importante</option>
+      <option value="Obrigatório" ${selObrig==='Obrigatório'?'selected':''}>Obrigatório</option>
+    </select>
+    <input type="text" placeholder="Buscar competência..." value="${pg.dataset.query||''}" oninput="document.getElementById('page-matriz-competencias').dataset.query=this.value;renderMatrizCompetencias()" style="width:200px">
+    <button class="btn btn-primary btn-sm" onclick="openModalCompetencia()">+ Nova competência</button>
+  </div>
+  
+  <div style="font-size:11px;color:var(--text3);margin-bottom:14px;display:flex;gap:12px;align-items:center">
+    <span>Total de competências: <strong>${list.length}</strong></span>
+    <span>• Escala: 0 (Nulo) a 4 (Especialista)</span>
+  </div>
+
+  ${!list.length?`<div class="empty"><div class="empty-icon">🎯</div><p>Nenhuma competência encontrada para os filtros selecionados.</p></div>`:
+    list.map(c=>`
+    <div class="comp-card">
+      <div class="comp-title">
+        <span>${c.competencia}</span>
+        <span class="badge ${c.obrigatoriedade==='Essencial'?'badge-essencial':c.obrigatoriedade==='Importante'?'badge-importante':'badge-neu'}">${c.obrigatoriedade||'Essencial'}</span>
+        <span class="badge ${c.tipo==='Regra'?'badge-regra':'badge-purple'}">${c.tipo||'Função'}</span>
+        <span style="font-size:10px;color:var(--text3);margin-left:auto">${c.categoria||''}</span>
+      </div>
+      <div class="comp-sub">${c.funcao} · Colaboradores: <strong>${c.colaborador}</strong> · Domínio: <strong>${c.equipe}</strong></div>
+      
+      <div class="comp-grid">
+        <div>
+          <div style="font-weight:600;color:var(--accent);margin-bottom:4px">📘 Conhecimento Prévio Necessário</div>
+          <div>${c.conhecimento_previo||'—'}</div>
+          <div style="margin-top:6px;display:flex;align-items:center;gap:6px">
+            <span style="color:var(--text3)">Nível Alvo Prévio:</span>
+            ${renderLevelPills(c.nivel_alvo_previo||3, 4)}
+          </div>
+        </div>
+        <div>
+          <div style="font-weight:600;color:var(--green);margin-bottom:4px">🏢 Conhecimento no Ambiente OAB-BA</div>
+          <div>${c.conhecimento_ambiente||'—'}</div>
+          <div style="margin-top:6px;display:flex;align-items:center;gap:6px">
+            <span style="color:var(--text3)">Nível Alvo Ambiente:</span>
+            ${renderLevelPills(c.nivel_alvo_ambiente||3, 4)}
+          </div>
+        </div>
+      </div>
+      
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text2)">
+        <div><strong>Evidência de domínio:</strong> ${c.evidencia||'—'}</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm" onclick="openModalCompetencia('${c.id}')">Editar</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteCompetencia('${c.id}')">Remover</button>
+        </div>
+      </div>
+    </div>`).join('')}
+  `;
+}
+
+function renderAvaliarCompetencias(selectedPersonId){
+  const pg=document.getElementById('page-avaliar-competencias');
+  const pessoas=DB.pessoas.filter(p=>p.ativo);
+  if(!pessoas.length){
+    pg.innerHTML=`<div class="page-header"><div class="page-title">Avaliação & Gaps</div></div><div class="empty"><div class="empty-icon">👥</div><p>Nenhum membro cadastrado.</p></div>`;
+    return;
+  }
+  
+  if(!selectedPersonId || !DB.pessoas.find(p=>p.id===selectedPersonId&&p.ativo)){
+    selectedPersonId = pessoas[0].id;
+  }
+  
+  const person = DB.pessoas.find(p=>p.id===selectedPersonId);
+  const comps = getCompetenciasForPerson(person);
+  
+  let totalComps = comps.length;
+  let gapsPrevioCount = 0;
+  let gapsAmbienteCount = 0;
+  let noNivelCount = 0;
+
+  comps.forEach(c => {
+    const ev = getAvaliacaoCompetencia(selectedPersonId, c.id);
+    const gapP = (c.nivel_alvo_previo || 3) - (ev.nivel_atual_previo || 0);
+    const gapA = (c.nivel_alvo_ambiente || 3) - (ev.nivel_atual_ambiente || 0);
+    if(gapP > 0) gapsPrevioCount++;
+    if(gapA > 0) gapsAmbienteCount++;
+    if(gapP <= 0 && gapA <= 0) noNivelCount++;
+  });
+  
+  const pctNoNivel = totalComps > 0 ? Math.round(noNivelCount / totalComps * 100) : 0;
+
+  const rows = comps.map(c => {
+    const ev = getAvaliacaoCompetencia(selectedPersonId, c.id);
+    const targetP = c.nivel_alvo_previo || 3;
+    const targetA = c.nivel_alvo_ambiente || 3;
+    const actualP = ev.nivel_atual_previo || 0;
+    const actualA = ev.nivel_atual_ambiente || 0;
+    const gapP = targetP - actualP;
+    const gapA = targetA - actualA;
+
+    const gapPBadge = gapP <= 0 
+      ? `<span class="badge badge-ok">✓ No nível</span>` 
+      : gapP === 1 ? `<span class="badge badge-warn">Gap 1</span>` 
+      : `<span class="badge badge-bad">Gap ${gapP}</span>`;
+
+    const gapABadge = gapA <= 0 
+      ? `<span class="badge badge-ok">✓ No nível</span>` 
+      : gapA === 1 ? `<span class="badge badge-warn">Gap 1</span>` 
+      : `<span class="badge badge-bad">Gap ${gapA}</span>`;
+
+    return `
+    <tr>
+      <td style="vertical-align:top">
+        <div style="font-weight:600;font-size:12px">${c.competencia}</div>
+        <div style="font-size:10px;color:var(--text3);margin-top:2px">${c.categoria||''} · ${c.equipe||''}</div>
+        <div style="font-size:10px;color:var(--text2);margin-top:4px">Evidência esperada: <em>${c.evidencia||'—'}</em></div>
+      </td>
+      <td style="vertical-align:top;width:150px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:2px">Alvo: ${targetP}/4</div>
+        <select class="level-select" id="eval-prev-${selectedPersonId}-${c.id}" style="width:100%;font-size:11px" onchange="this.classList.add('changed')">
+          ${COMP_LEVEL_LABELS.map((lbl, idx)=>`<option value="${idx}" ${actualP===idx?'selected':''}>${lbl}</option>`).join('')}
+        </select>
+        <div style="margin-top:4px">${gapPBadge}</div>
+      </td>
+      <td style="vertical-align:top;width:150px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:2px">Alvo: ${targetA}/4</div>
+        <select class="level-select" id="eval-amb-${selectedPersonId}-${c.id}" style="width:100%;font-size:11px" onchange="this.classList.add('changed')">
+          ${COMP_LEVEL_LABELS.map((lbl, idx)=>`<option value="${idx}" ${actualA===idx?'selected':''}>${lbl}</option>`).join('')}
+        </select>
+        <div style="margin-top:4px">${gapABadge}</div>
+      </td>
+      <td style="vertical-align:top">
+        <input type="text" id="eval-pdi-${selectedPersonId}-${c.id}" placeholder="Plano de ação / PDI" value="${ev.plano_desenvolvimento||''}" style="width:100%;font-size:11px;margin-bottom:4px">
+        <input type="text" id="eval-evid-${selectedPersonId}-${c.id}" placeholder="Evidência apresentada" value="${ev.evidencia_apresentada||''}" style="width:100%;font-size:11px">
+      </td>
+      <td style="vertical-align:top;width:130px">
+        <select id="eval-status-${selectedPersonId}-${c.id}" style="width:100%;font-size:11px">
+          <option value="Em desenvolvimento" ${ev.status_desenvolvimento==='Em desenvolvimento'?'selected':''}>Em desenvolvimento</option>
+          <option value="Concluído" ${ev.status_desenvolvimento==='Concluído'?'selected':''}>Concluído</option>
+          <option value="Pendente" ${ev.status_desenvolvimento==='Pendente'?'selected':''}>Pendente</option>
+        </select>
+      </td>
+    </tr>`;
+  }).join('');
+
+  pg.innerHTML = `
+  <div class="page-header">
+    <div class="page-title">Avaliação & Gaps da Equipe</div>
+    <div class="page-sub">Acompanhamento do nível prévio, nível no ambiente OAB-BA e Plano de Desenvolvimento Individual (PDI)</div>
+  </div>
+  <div class="period-bar">
+    <label>Membro:</label>
+    <select id="eval-person-select" onchange="renderAvaliarCompetencias(this.value)">
+      ${pessoas.map(p => `<option value="${p.id}" ${p.id===selectedPersonId?'selected':''}>${p.nome} (${TEAMS[p.team]||p.cargo})</option>`).join('')}
+    </select>
+    <button class="btn btn-primary btn-sm" onclick="saveAvaliarCompetencias('${selectedPersonId}')">Salvar avaliações</button>
+  </div>
+  
+  <div class="kpi-row" style="margin-bottom:16px">
+    <div class="kpi-card"><div class="kpi-label">Competências Mapeadas</div><div class="kpi-val neu">${totalComps}</div><div class="kpi-sub neu">da função / regras</div></div>
+    <div class="kpi-card"><div class="kpi-label">Atingimento Alvo</div><div class="kpi-val ${pctNoNivel>=80?'ok':pctNoNivel>=50?'warn':'bad'}">${pctNoNivel}%</div><div class="kpi-sub neu">${noNivelCount} de ${totalComps} no nível</div></div>
+    <div class="kpi-card"><div class="kpi-label">Gaps Prévios</div><div class="kpi-val ${gapsPrevioCount===0?'ok':'warn'}">${gapsPrevioCount}</div><div class="kpi-sub neu">conhecimento trazido</div></div>
+    <div class="kpi-card"><div class="kpi-label">Gaps Ambiente OAB-BA</div><div class="kpi-val ${gapsAmbienteCount===0?'ok':'bad'}">${gapsAmbienteCount}</div><div class="kpi-sub neu">capacitação interna</div></div>
+  </div>
+
+  <div class="table-wrap">
+    <div class="table-toolbar">
+      <h3>Matriz de Avaliação de ${person.nome}</h3>
+      <div style="font-size:11px;color:var(--text3)">${person.cargo || TEAMS[person.team]}</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Competência</th>
+          <th>Nível Prévio (Atual / Alvo)</th>
+          <th>Nível Ambiente OAB-BA</th>
+          <th>PDI & Evidência Comprovada</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows || '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">Nenhuma competência mapeada para esta função.</td></tr>'}
+      </tbody>
+    </table>
+  </div>
+  `;
+}
+
+function saveAvaliarCompetencias(personId){
+  const person = DB.pessoas.find(p=>p.id===personId);
+  if(!person) return;
+  const comps = getCompetenciasForPerson(person);
+  const now = new Date().toISOString().slice(0, 10);
+  
+  comps.forEach(c => {
+    const elPrev = document.getElementById(`eval-prev-${personId}-${c.id}`);
+    const elAmb = document.getElementById(`eval-amb-${personId}-${c.id}`);
+    const elPdi = document.getElementById(`eval-pdi-${personId}-${c.id}`);
+    const elEvid = document.getElementById(`eval-evid-${personId}-${c.id}`);
+    const elStatus = document.getElementById(`eval-status-${personId}-${c.id}`);
+
+    if (elPrev && elAmb) {
+      const key = getCompetenciaEvalKey(personId, c.id);
+      DB.avaliacoes_competencias[key] = {
+        person_id: personId,
+        competency_id: c.id,
+        nivel_atual_previo: parseInt(elPrev.value) || 0,
+        nivel_atual_ambiente: parseInt(elAmb.value) || 0,
+        plano_desenvolvimento: elPdi ? elPdi.value : '',
+        evidencia_apresentada: elEvid ? elEvid.value : '',
+        status_desenvolvimento: elStatus ? elStatus.value : 'Em desenvolvimento',
+        data_ultima_avaliacao: now
+      };
+    }
+  });
+
+  saveDB();
+  showToast('Avaliações salvas com sucesso!');
+  renderAvaliarCompetencias(personId);
+}
+
+function openModalCompetencia(id){
+  const c = id ? DB.competencias.find(x=>x.id===id) : null;
+  const funcoes = ['Gerente de TI','Subgerente de TI','Analista de TI','Técnico de Informática','Técnico de Sistemas','Estagiário','Todas'];
+  const equipes = ['Gestão estratégica','Coordenação operacional','Suporte/N1/Field','Infraestrutura e Segurança','Sistemas','Governança','Segurança','Documentação'];
+
+  document.getElementById('modal-content').innerHTML = `
+  <div class="modal-title">${c?'Editar competência':'Nova competência'}</div>
+  <div class="form-row">
+    <div class="form-field"><label>Tipo</label><select id="mc-tipo"><option value="Função" ${c?.tipo==='Função'?'selected':''}>Função</option><option value="Regra" ${c?.tipo==='Regra'?'selected':''}>Regra Geral</option></select></div>
+    <div class="form-field"><label>Obrigatoriedade</label><select id="mc-obrig"><option value="Essencial" ${c?.obrigatoriedade==='Essencial'?'selected':''}>Essencial</option><option value="Importante" ${c?.obrigatoriedade==='Importante'?'selected':''}>Importante</option><option value="Obrigatório" ${c?.obrigatoriedade==='Obrigatório'?'selected':''}>Obrigatório</option></select></div>
+  </div>
+  <div class="form-field"><label>Nome da Competência</label><input type="text" id="mc-nome" value="${c?.competencia||''}" placeholder="ex: Gestão de Incidentes"></div>
+  <div class="form-row">
+    <div class="form-field"><label>Função</label><select id="mc-funcao">${funcoes.map(f=>`<option value="${f}" ${c?.funcao===f?'selected':''}>${f}</option>`).join('')}</select></div>
+    <div class="form-field"><label>Domínio / Equipe</label><select id="mc-equipe">${equipes.map(eq=>`<option value="${eq}" ${c?.equipe===eq?'selected':''}>${eq}</option>`).join('')}</select></div>
+  </div>
+  <div class="form-row">
+    <div class="form-field"><label>Colaborador(es) de referência</label><input type="text" id="mc-colab" value="${c?.colaborador||''}" placeholder="ex: Antoniel ou Todos"></div>
+    <div class="form-field"><label>Categoria</label><input type="text" id="mc-cat" value="${c?.categoria||''}" placeholder="ex: Técnica, Gestão, Processo"></div>
+  </div>
+  <div class="form-field"><label>Conhecimento Prévio Necessário</label><input type="text" id="mc-cprev" value="${c?.conhecimento_previo||''}" placeholder="Conhecimentos exigidos antes de ingressar"></div>
+  <div class="form-field"><label>Conhecimento no Ambiente OAB-BA Necessário</label><input type="text" id="mc-camb" value="${c?.conhecimento_ambiente||''}" placeholder="Conhecimentos específicos dos sistemas/processos OAB-BA"></div>
+  <div class="form-row">
+    <div class="form-field"><label>Nível Alvo Prévio (0-4)</label><input type="number" id="mc-tprev" value="${c?.nivel_alvo_previo??3}" min="0" max="4"></div>
+    <div class="form-field"><label>Nível Alvo Ambiente (0-4)</label><input type="number" id="mc-tamb" value="${c?.nivel_alvo_ambiente??3}" min="0" max="4"></div>
+  </div>
+  <div class="form-field"><label>Evidência de Domínio Esperada</label><input type="text" id="mc-evid" value="${c?.evidencia||''}" placeholder="ex: Teste documentado, chamado resolvido"></div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal()">Cancelar</button>
+    <button class="btn btn-primary" onclick="saveCompetencia('${id||''}')">Salvar</button>
+  </div>`;
+  openModal();
+}
+
+function saveCompetencia(id){
+  const competencia = document.getElementById('mc-nome').value.trim();
+  if(!competencia){ alert('Informe o nome da competência'); return; }
+
+  const data = {
+    tipo: document.getElementById('mc-tipo').value,
+    obrigatoriedade: document.getElementById('mc-obrig').value,
+    competencia,
+    funcao: document.getElementById('mc-funcao').value,
+    equipe: document.getElementById('mc-equipe').value,
+    colaborador: document.getElementById('mc-colab').value.trim() || 'Todos',
+    categoria: document.getElementById('mc-cat').value.trim() || 'Geral',
+    conhecimento_previo: document.getElementById('mc-cprev').value.trim(),
+    conhecimento_ambiente: document.getElementById('mc-camb').value.trim(),
+    nivel_alvo_previo: parseInt(document.getElementById('mc-tprev').value) || 3,
+    nivel_alvo_ambiente: parseInt(document.getElementById('mc-tamb').value) || 3,
+    evidencia: document.getElementById('mc-evid').value.trim()
+  };
+
+  if(id){
+    const item = DB.competencias.find(x=>x.id===id);
+    if(item) Object.assign(item, data);
+  } else {
+    data.id = 'comp_' + Date.now();
+    DB.competencias.push(data);
+  }
+
+  saveDB();
+  closeModal();
+  renderMatrizCompetencias();
+  showToast('Competência salva!');
+}
+
+function deleteCompetencia(id){
+  if(!confirm('Remover esta competência da matriz?')) return;
+  DB.competencias = DB.competencias.filter(x=>x.id!==id);
+  saveDB();
+  renderMatrizCompetencias();
+  showToast('Competência removida');
 }
 
 function populateYearSelects(){
@@ -812,7 +1348,7 @@ function renderPessoas(){
           ${renderAvatar(p,36)}
           <div>
             <div class="pessoa-card-name">${p.nome}</div>
-            <div class="pessoa-card-team">${TEAMS[p.team]}${p.cargo?' · '+p.cargo:''}</div>
+            <div class="pessoa-card-team">${TEAMS[p.team]||'Sem equipe'}${p.cargo?' · '+p.cargo:''}</div>
           </div>
           <div style="margin-left:auto;display:flex;gap:4px">
             <button class="btn btn-sm" onclick="event.stopPropagation();openModalPessoa('${p.id}')" title="Editar">✎</button>
@@ -897,7 +1433,7 @@ function renderFicha(pessoaId){
   <div class="period-bar" style="margin-bottom:16px">
     <label>Membro:</label>
     <select id="ficha-pessoa" onchange="renderFicha(this.value)">
-      ${pessoas.map(p=>`<option value="${p.id}" ${p.id===pessoaId?'selected':''}>${p.nome} (${TEAMS[p.team]})</option>`).join('')}
+      ${pessoas.map(p=>`<option value="${p.id}" ${p.id===pessoaId?'selected':''}>${p.nome} (${TEAMS[p.team]||'Sem equipe'})</option>`).join('')}
     </select>
     <label>Ano:</label>
     <select id="ficha-year" onchange="document.getElementById('page-ficha').dataset.year=this.value;renderFicha('${pessoaId}')">
@@ -910,7 +1446,7 @@ function renderFicha(pessoaId){
     ${renderAvatar(pessoa,48)}
     <div class="ficha-info">
       <h2>${pessoa.nome}</h2>
-      <p>${TEAMS[pessoa.team]}${pessoa.cargo?' · '+pessoa.cargo:''}</p>
+      <p>${TEAMS[pessoa.team]||'Sem equipe'}${pessoa.cargo?' · '+pessoa.cargo:''}</p>
     </div>
     <div style="margin-left:auto;display:flex;gap:16px;text-align:center">
       <div><div style="font-size:22px;font-weight:700;color:${stats?.pct!==null?(stats.pct>=80?'var(--green)':stats.pct>=60?'var(--amber)':'var(--red)'):'var(--text3)'}">${stats?.pct!==null?stats.pct+'%':'—'}</div><div style="font-size:11px;color:var(--text3)">atingimento ${curYear}</div></div>
@@ -919,9 +1455,56 @@ function renderFicha(pessoaId){
       <div><div style="font-size:22px;font-weight:700;color:var(--red)">${stats?.bad||0}</div><div style="font-size:11px;color:var(--text3)">abaixo</div></div>
     </div>
   </div>
+  ${renderFichaCompetenciasSummary(pessoa)}
   ${!inds.length?`<div class="empty"><div class="empty-icon">📊</div><p>Nenhum indicador individual para esta equipe.<br>Configure em <strong>Indicadores e metas</strong> com escopo "Membro" ou "Ambos".</p></div>`
     :inds.map(ind=>renderLancTabela('p_'+pessoaId,ind,pessoa.team,curYear)).join('')}
   <div id="charts-ficha-${pessoaId}" style="display:none"></div>`;
+}
+
+function renderFichaCompetenciasSummary(pessoa) {
+  const comps = getCompetenciasForPerson(pessoa);
+  if (!comps.length) return '';
+
+  let total = comps.length;
+  let gapsP = 0;
+  let gapsA = 0;
+  let noNivel = 0;
+
+  comps.forEach(c => {
+    const ev = getAvaliacaoCompetencia(pessoa.id, c.id);
+    const gP = (c.nivel_alvo_previo || 3) - (ev.nivel_atual_previo || 0);
+    const gA = (c.nivel_alvo_ambiente || 3) - (ev.nivel_atual_ambiente || 0);
+    if (gP > 0) gapsP++;
+    if (gA > 0) gapsA++;
+    if (gP <= 0 && gA <= 0) noNivel++;
+  });
+
+  const pct = Math.round(noNivel / total * 100);
+
+  return `
+  <div class="table-wrap" style="margin-top:16px;margin-bottom:16px">
+    <div class="table-toolbar">
+      <div>
+        <h3>Competências & Plano de Desenvolvimento (PDI)</h3>
+        <div style="font-size:11px;color:var(--text3)">Mapeamento prévio e ambiente OAB-BA (${total} competências atribuídas)</div>
+      </div>
+      <button class="btn btn-sm btn-primary" onclick="navigate('avaliar-competencias','${pessoa.id}')">Avaliar competências</button>
+    </div>
+    <div style="padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;background:var(--surface)">
+      <div class="mini-kpi">
+        <div class="mini-kpi-val ${pct>=80?'ok':pct>=50?'warn':'bad'}">${pct}%</div>
+        <div class="mini-kpi-label">Atingimento do Alvo</div>
+      </div>
+      <div class="mini-kpi">
+        <div class="mini-kpi-val ${gapsP===0?'ok':'warn'}">${gapsP}</div>
+        <div class="mini-kpi-label">Gaps Prévios</div>
+      </div>
+      <div class="mini-kpi">
+        <div class="mini-kpi-val ${gapsA===0?'ok':'bad'}">${gapsA}</div>
+        <div class="mini-kpi-label">Gaps Ambiente OAB-BA</div>
+      </div>
+    </div>
+  </div>`;
 }
 function saveFicha(pessoaId){
   const pessoa=DB.pessoas.find(p=>p.id===pessoaId);if(!pessoa)return;
@@ -1105,7 +1688,7 @@ function renderConfigIndicadores(){
   const pg=document.getElementById('page-config-indicadores');
   const filter=pg.dataset.team||'all';
   pg.innerHTML=`
-  <div class="page-header"><div class="page-title">Indicadores e metas</div><div class="page-sub">Configure escopo, meta padrão e tolerância de cada indicador</div></div>
+  <div class="page-header"><div class="page-title">Indicadores e metas</div><div class="page-sub">Configure escopo, meta padrão, tolerância e integração GLPI de cada indicador</div></div>
   <div style="margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <select onchange="document.getElementById('page-config-indicadores').dataset.team=this.value;renderConfigIndicadores()">
       <option value="all" ${filter==='all'?'selected':''}>Todas as equipes</option>
@@ -1123,8 +1706,11 @@ function renderConfigIndicadores(){
     <div class="ind-config">
       <div class="ind-config-header">
         <div>
-          <div class="ind-config-name">${ind.nome}</div>
-          <div class="ind-config-team">${TEAMS[ind.team]} · ${ind.unidade} · ${ind.sentido==='maior'?'▲':'▼'}</div>
+          <div class="ind-config-name" style="display:flex;align-items:center;gap:6px">
+            ${ind.nome}
+            ${ind.fonte_dados==='glpi' ? '<span class="badge badge-purple" style="font-size:9px">⚡ GLPI</span>' : ''}
+          </div>
+          <div class="ind-config-team">${TEAMS[ind.team]||ind.team} · ${ind.unidade} · ${ind.sentido==='maior'?'▲':'▼'}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
           <label class="toggle"><input type="checkbox" ${ind.ativo?'checked':''} onchange="DB.indicadores.find(x=>x.id==='${ind.id}').ativo=this.checked;saveDB()"><span class="toggle-slider"></span></label>
@@ -1141,41 +1727,368 @@ function renderConfigIndicadores(){
     </div>`).join('')||`<div class="empty" style="grid-column:1/-1"><div class="empty-icon">📊</div><p>Nenhum indicador.</p></div>`}
   </div>`;
 }
-function openModalIndicador(id){
+
+async function openModalIndicador(id){
   const ind=id?DB.indicadores.find(x=>x.id===id):null;
+  
+  let glpiGroups = [];
+  let glpiTechs = [];
+  try {
+    const [resG, resT] = await Promise.all([
+      fetch('/api/glpi/groups'),
+      fetch('/api/glpi/technicians')
+    ]);
+    if (resG.ok) glpiGroups = await resG.json();
+    if (resT.ok) glpiTechs = await resT.json();
+  } catch (e) {}
+
   document.getElementById('modal-content').innerHTML=`
   <div class="modal-title">${ind?'Editar indicador':'Novo indicador'}</div>
-  <div class="form-field"><label>Nome</label><input type="text" id="ii-nome" value="${ind?.nome||''}" placeholder="ex: Chamados resolvidos"></div>
+  <div class="form-field"><label>Nome do Indicador</label><input type="text" id="ii-nome" value="${ind?.nome||''}" placeholder="ex: Chamados resolvidos"></div>
+  
   <div class="form-row">
-    <div class="form-field"><label>Equipe</label><select id="ii-team">${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}" ${ind?.team===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div class="form-field">
+      <label>Fonte de Dados</label>
+      <select id="ii-fonte" onchange="toggleGLPIFields(this.value)">
+        <option value="manual" ${(!ind || ind.fonte_dados==='manual')?'selected':''}>Manual (Lançamento direto)</option>
+        <option value="glpi" ${ind?.fonte_dados==='glpi'?'selected':''}>🤖 GLPI (Automático)</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label>Equipe Metas TI</label>
+      <select id="ii-team">${Object.entries(TEAMS).map(([k,v])=>`<option value="${k}" ${ind?.team===k?'selected':''}>${v}</option>`).join('')}</select>
+    </div>
+  </div>
+
+  <div id="glpi-fields-box" style="display:${ind?.fonte_dados==='glpi'?'block':'none'};background:var(--surface2);padding:12px;border-radius:var(--radius);margin-bottom:12px;border:1px solid var(--border)">
+    <div style="font-size:11px;font-weight:600;color:var(--accent);margin-bottom:8px">⚡ Mapeamento de Métricas do GLPI</div>
+    <div class="form-field">
+      <label>Métrica GLPI</label>
+      <select id="ii-glpi-metric">
+        <option value="chamados_resolvidos" ${ind?.glpi_metric==='chamados_resolvidos'?'selected':''}>Chamados resolvidos (un)</option>
+        <option value="sla_cumprido" ${ind?.glpi_metric==='sla_cumprido'?'selected':''}>SLA cumprido (%)</option>
+        <option value="taxa_n1" ${ind?.glpi_metric==='taxa_n1'?'selected':''}>Taxa de solução N1 (%)</option>
+        <option value="tma_minutos" ${ind?.glpi_metric==='tma_minutos'?'selected':''}>TMA - Tempo médio atendimento (min)</option>
+        <option value="incidentes" ${ind?.glpi_metric==='incidentes'?'selected':''}>Volume de incidentes (un)</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-field">
+        <label>Grupo GLPI (opcional)</label>
+        <select id="ii-glpi-group">
+          <option value="">-- Todos os Grupos --</option>
+          ${glpiGroups.map(g => `<option value="${g.id}" ${ind?.glpi_group_id===String(g.id)?'selected':''}>${g.name}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Técnico GLPI (opcional)</label>
+        <select id="ii-glpi-user">
+          <option value="">-- Todos os Técnicos --</option>
+          ${glpiTechs.map(u => `<option value="${u.id}" ${ind?.glpi_user_id===String(u.id)?'selected':''}>${u.name}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-row">
     <div class="form-field"><label>Unidade</label><input type="text" id="ii-unidade" value="${ind?.unidade||''}" placeholder="%, un, min"></div>
+    <div class="form-field"><label>Sentido</label><select id="ii-sentido"><option value="maior" ${ind?.sentido==='maior'?'selected':''}>▲ Maior = melhor</option><option value="menor" ${ind?.sentido==='menor'?'selected':''}>▼ Menor = melhor</option></select></div>
   </div>
   <div class="form-row">
-    <div class="form-field"><label>Sentido</label><select id="ii-sentido"><option value="maior" ${ind?.sentido==='maior'?'selected':''}>▲ Maior = melhor</option><option value="menor" ${ind?.sentido==='menor'?'selected':''}>▼ Menor = melhor</option></select></div>
     <div class="form-field"><label>Escopo</label><select id="ii-escopo">
       <option value="equipe" ${ind?.escopo==='equipe'?'selected':''}>Equipe (consolidado)</option>
       <option value="membro" ${ind?.escopo==='membro'?'selected':''}>Membro (individual)</option>
       <option value="ambos" ${ind?.escopo==='ambos'?'selected':''}>Ambos</option>
     </select></div>
-  </div>
-  <div class="form-row">
     <div class="form-field"><label>Meta padrão</label><input type="number" id="ii-meta" value="${ind?.metaPadrao||''}" step="any"></div>
-    <div class="form-field"><label>Tolerância (%)</label><input type="number" id="ii-tol" value="${ind?.tolerancia??5}" min="0" max="50"></div>
   </div>
+  <div class="form-field"><label>Tolerância (%)</label><input type="number" id="ii-tol" value="${ind?.tolerancia??5}" min="0" max="50"></div>
   <div class="modal-footer">
     <button class="btn" onclick="closeModal()">Cancelar</button>
     <button class="btn btn-primary" onclick="saveIndicador('${id||''}')">Salvar</button>
   </div>`;
   openModal();
 }
-function saveIndicador(id){
+
+function toggleGLPIFields(val) {
+  const box = document.getElementById('glpi-fields-box');
+  if (box) box.style.display = val === 'glpi' ? 'block' : 'none';
+}
+
+async function saveIndicador(id){
   const nome=document.getElementById('ii-nome').value.trim();
   if(!nome){alert('Informe o nome');return;}
-  const data={nome,team:document.getElementById('ii-team').value,unidade:document.getElementById('ii-unidade').value.trim()||'un',sentido:document.getElementById('ii-sentido').value,escopo:document.getElementById('ii-escopo').value,metaPadrao:parseFloat(document.getElementById('ii-meta').value)||0,tolerancia:parseFloat(document.getElementById('ii-tol').value)||5,ativo:true};
+  const fonte_dados = document.getElementById('ii-fonte').value;
+  const data = {
+    nome,
+    team: document.getElementById('ii-team').value,
+    unidade: document.getElementById('ii-unidade').value.trim()||'un',
+    sentido: document.getElementById('ii-sentido').value,
+    escopo: document.getElementById('ii-escopo').value,
+    metaPadrao: parseFloat(document.getElementById('ii-meta').value)||0,
+    tolerancia: parseFloat(document.getElementById('ii-tol').value)||5,
+    ativo: true,
+    fonte_dados: fonte_dados,
+    glpi_metric: fonte_dados === 'glpi' ? document.getElementById('ii-glpi-metric').value : null,
+    glpi_group_id: fonte_dados === 'glpi' ? document.getElementById('ii-glpi-group').value : null,
+    glpi_user_id: fonte_dados === 'glpi' ? document.getElementById('ii-glpi-user').value : null
+  };
+
   if(id){const ind=DB.indicadores.find(x=>x.id===id);if(ind)Object.assign(ind,data);}
   else{data.id='ind_'+Date.now();DB.indicadores.push(data);}
-  saveDB();closeModal();renderConfigIndicadores();showToast('Indicador salvo');
+  
+  saveDB();
+  closeModal();
+  renderConfigIndicadores();
+  showToast('Indicador salvo');
+
+  if (fonte_dados === 'glpi') {
+    syncGLPINow();
+  }
 }
+
+
+// ─── CONFIG INTEGRAÇÃO GLPI ───────────────────────────────
+async function renderConfigGLPI() {
+  const container = document.getElementById('page-config-glpi');
+  if (!container) return;
+
+  container.innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <h1 class="page-title">Integração GLPI ⚡</h1>
+          <div class="page-sub">Conecte o Metas TI à API REST do GLPI (11.0.8 / v2.3.0) para atualização automática de indicadores</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-primary btn-sm" onclick="syncGLPINow()">⚡ Sincronizar Metas Agora</button>
+          <button class="btn btn-purple btn-sm" onclick="importGLPIPeople()">📥 Importar Grupos & Técnicos</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:20px;max-width:720px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <h3 class="chart-title">Configurações da API GLPI</h3>
+        <span id="glpi-status-badge" class="badge badge-neu">Carregando...</span>
+      </div>
+
+      <form onsubmit="salvarGLPIConfig(event)">
+        <div class="form-field">
+          <label>URL do GLPI (GLPI 11 / API v2.3.0 - api.php)</label>
+          <input type="text" id="glpi-input-url" placeholder="https://servicedesk.oab-ba.org.br/api.php">
+          <div style="font-size:11px;color:var(--text3);margin-top:4px">
+            Suporta GLPI 11.0.8 (API v2.3.0 em <code>/api.php</code>) e versões legadas (<code>/apirest.php</code>).
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>App-Token</label>
+            <input type="password" id="glpi-input-apptoken" placeholder="App-Token do GLPI">
+          </div>
+          <div class="form-field">
+            <label>User-Token / Credenciais API</label>
+            <input type="password" id="glpi-input-usertoken" placeholder="User-Token do GLPI">
+          </div>
+        </div>
+        <div class="form-field" style="margin-top:8px">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" id="glpi-input-autosync" checked>
+            <span>Sincronização Automática Ativa</span>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:20px">
+          <button type="button" class="btn" onclick="testarGLPIConexao()">Testar Conexão</button>
+          <button type="submit" class="btn btn-primary">Salvar Configuração</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="table-wrap" style="max-width:720px">
+      <div class="table-toolbar">
+        <h3>Indicadores Vinculados ao GLPI</h3>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Indicador</th>
+            <th>Equipe</th>
+            <th>Métrica GLPI</th>
+            <th>Escopo</th>
+            <th style="text-align:right">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="glpi-indicators-tbody">
+          <tr><td colspan="5" style="text-align:center;padding:16px;color:var(--text3)">Nenhum indicador conectado ao GLPI ainda.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  try {
+    const res = await fetch('/api/glpi/config');
+    if (res.status === 401) {
+      window.top.location.href = '/login';
+      return;
+    }
+    if (res.ok) {
+      const cfg = await res.json();
+      document.getElementById('glpi-input-url').value = cfg.url || 'https://servicedesk.oab-ba.org.br/api.php';
+      // Os tokens não são enviados pelo servidor: campo vazio mantém o token já salvo
+      const appTk = document.getElementById('glpi-input-apptoken');
+      const usrTk = document.getElementById('glpi-input-usertoken');
+      appTk.value = ''; usrTk.value = '';
+      appTk.placeholder = cfg.has_app_token ? '•••••••• (salvo — preencha só para trocar)' : 'App-Token do GLPI';
+      usrTk.placeholder = cfg.has_user_token ? '•••••••• (salvo — preencha só para trocar)' : 'User-Token do GLPI';
+      document.getElementById('glpi-input-autosync').checked = cfg.auto_sync ?? true;
+
+      const badge = document.getElementById('glpi-status-badge');
+      if (cfg.url && cfg.has_app_token && cfg.has_user_token) {
+        badge.className = 'badge badge-ok';
+        badge.textContent = 'GLPI configurado' + (cfg.ultima_sincronizacao ? ' · última sincronização ' + cfg.ultima_sincronizacao + ' (UTC)' : '');
+      } else {
+        badge.className = 'badge badge-warn';
+        badge.textContent = 'GLPI não configurado';
+      }
+    }
+  } catch (e) {
+    console.error('Erro ao carregar config GLPI:', e);
+  }
+
+  renderGLPIIndicatorsTable();
+}
+
+function renderGLPIIndicatorsTable() {
+  const tbody = document.getElementById('glpi-indicators-tbody');
+  if (!tbody) return;
+
+  const list = (DB.indicadores || []).filter(i => i.fonte_dados === 'glpi');
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text3)">Nenhum indicador vinculado ao GLPI. Crie ou edite um indicador nas configurações e selecione Fonte: GLPI.</td></tr>`;
+    return;
+  }
+
+  const metricLabels = {
+    'chamados_resolvidos': 'Chamados resolvidos',
+    'sla_cumprido': 'SLA cumprido (%)',
+    'taxa_n1': 'Taxa de solução N1 (%)',
+    'tma_minutos': 'TMA - Tempo médio (min)',
+    'incidentes': 'Volume de incidentes'
+  };
+
+  tbody.innerHTML = list.map(i => `
+    <tr>
+      <td><strong>${escapeHtml(i.nome)}</strong></td>
+      <td>${TEAMS[i.team] || i.team}</td>
+      <td><code>${metricLabels[i.glpi_metric] || i.glpi_metric || 'Métrica GLPI'}</code></td>
+      <td><span class="badge badge-purple">${i.escopo || 'equipe'}</span></td>
+      <td style="text-align:right">
+        <button class="btn btn-sm" onclick="openModalIndicador('${i.id}')">Editar</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function testarGLPIConexao() {
+  const url = document.getElementById('glpi-input-url').value.trim();
+  const app_token = document.getElementById('glpi-input-apptoken').value.trim();
+  const user_token = document.getElementById('glpi-input-usertoken').value.trim();
+
+  if (!url) {
+    alert('Preencha a URL do GLPI para testar a conexão (tokens em branco usam os já salvos).');
+    return;
+  }
+
+  showToast('Testando conexão GLPI (v2.3.0)...');
+  try {
+    const res = await fetch('/api/glpi/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, app_token, user_token })
+    });
+    if (res.status === 401) {
+      alert('Sessão expirada. Por favor, faça login novamente em http://localhost:5000/login');
+      window.top.location.href = '/login';
+      return;
+    }
+    const data = await res.json();
+    if (res.ok) {
+      alert('SUCESSO: ' + (data.message || 'Conexão com a API do GLPI estabelecida!'));
+      renderConfigGLPI();
+    } else {
+      alert('ERRO AO TESTAR GLPI: ' + (data.message || data.error || 'Falha ao conectar no GLPI.'));
+    }
+  } catch (e) {
+    alert('Erro de conexão ao testar API do GLPI: ' + e.message);
+  }
+}
+
+async function salvarGLPIConfig(e) {
+  e.preventDefault();
+  const url = document.getElementById('glpi-input-url').value.trim();
+  const app_token = document.getElementById('glpi-input-apptoken').value.trim();
+  const user_token = document.getElementById('glpi-input-usertoken').value.trim();
+  const auto_sync = document.getElementById('glpi-input-autosync').checked;
+
+  try {
+    const res = await fetch('/api/glpi/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, app_token, user_token, auto_sync })
+    });
+    if (res.status === 401) {
+      alert('Sessão expirada. Por favor, faça login novamente em http://localhost:5000/login');
+      window.top.location.href = '/login';
+      return;
+    }
+    const data = await res.json();
+    if (res.ok) {
+      showToast('Configurações do GLPI salvas com sucesso!');
+      renderConfigGLPI();
+    } else {
+      alert('Erro ao salvar GLPI: ' + (data.error || data.message || 'Sem permissão ou dados inválidos.'));
+    }
+  } catch (e) {
+    alert('Erro de conexão com o servidor: ' + e.message);
+  }
+}
+
+async function syncGLPINow() {
+  showToast('Sincronizando estatísticas com o GLPI...');
+  try {
+    const res = await fetch('/api/glpi/sync', { method: 'POST' });
+    const data = await res.json();
+    if (res.ok) {
+      await loadDB();
+      showToast(data.message || 'Metas sincronizadas!');
+      renderPage(document.querySelector('.nav-item.active').dataset.page);
+    } else {
+      alert(data.error || 'Erro ao sincronizar metas.');
+    }
+  } catch (e) {
+    alert('Erro de conexão ao sincronizar com GLPI.');
+  }
+}
+
+async function importGLPIPeople() {
+  if (!confirm('Deseja importar grupos e técnicos do GLPI para o cadastro de equipes e membros do Metas TI?')) return;
+  showToast('Importando grupos e técnicos do GLPI...');
+  try {
+    const res = await fetch('/api/glpi/import-teams-members', { method: 'POST' });
+    const data = await res.json();
+    if (res.ok) {
+      await loadDB();
+      showToast(data.message || 'Grupos e técnicos importados!');
+      renderPage(document.querySelector('.nav-item.active').dataset.page);
+    } else {
+      alert(data.error || 'Erro ao importar do GLPI.');
+    }
+  } catch (e) {
+    alert('Erro de conexão com o GLPI.');
+  }
+}
+
 
 // ─── CONFIG PERÍODOS ───────────────────────────────────────
 function renderPeriodos(){
@@ -1217,8 +2130,178 @@ function toggleMonth(year,month,val){
   saveDB();renderPeriodos();
 }
 
+// ─── GESTÃO DE USUÁRIOS ────────────────────────────────────
+async function renderConfigUsuarios() {
+  const container = document.getElementById('page-config-usuarios');
+  if (!container) return;
+  
+  container.innerHTML = `
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <h1 class="page-title">Gestão de Usuários & Acesso</h1>
+          <div class="page-sub">Controle de acessos ao painel de metas e permissões por perfil</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openModalUsuario()">+ Novo Usuário</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nome</th>
+            <th>Usuário</th>
+            <th>Perfil</th>
+            <th>Status</th>
+            <th style="text-align:right">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="users-table-body">
+          <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Carregando usuários...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  try {
+    const res = await fetch('/api/users');
+    if (!res.ok) {
+      document.getElementById('users-table-body').innerHTML = `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--red)">Sem permissão para gerenciar usuários.</td></tr>`;
+      return;
+    }
+    const users = await res.json();
+    const tbody = document.getElementById('users-table-body');
+    if (!users || !users.length) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3)">Nenhum usuário cadastrado.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td>#${u.id}</td>
+        <td><strong>${escapeHtml(u.nome)}</strong></td>
+        <td><code>${escapeHtml(u.username)}</code></td>
+        <td>
+          <span class="badge ${u.role === 'admin' ? 'badge-purple' : u.role === 'gestor' ? 'badge-ok' : 'badge-neu'}">
+            ${u.role === 'admin' ? 'Administrador' : u.role === 'gestor' ? 'Gestor' : 'Visualizador'}
+          </span>
+        </td>
+        <td>
+          <span class="badge ${u.ativo ? 'badge-ok' : 'badge-bad'}">
+            ${u.ativo ? 'Ativo' : 'Inativo'}
+          </span>
+        </td>
+        <td style="text-align:right">
+          <button class="btn btn-sm" onclick="openModalUsuario(${u.id}, '${escapeHtml(u.nome)}', '${escapeHtml(u.username)}', '${u.role}', ${u.ativo})">Editar</button>
+          ${CURRENT_USER && CURRENT_USER.role === 'admin' && u.id !== CURRENT_USER.id ? `<button class="btn btn-sm btn-danger" onclick="excluirUsuario(${u.id})">Excluir</button>` : ''}
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    document.getElementById('users-table-body').innerHTML = `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--red)">Erro ao carregar usuários.</td></tr>`;
+  }
+}
+
+function openModalUsuario(id = null, nome = '', username = '', role = 'gestor', ativo = true) {
+  openModal(`
+    <div class="modal-title">${id ? 'Editar Usuário' : 'Novo Usuário / Gestor'}</div>
+    <form onsubmit="salvarUsuario(event, ${id})">
+      <div class="form-field">
+        <label>Nome Completo</label>
+        <input type="text" id="user-input-nome" value="${nome}" required placeholder="Ex: Maria Silva">
+      </div>
+      <div class="form-field">
+        <label>Usuário (Login)</label>
+        <input type="text" id="user-input-username" value="${username}" required ${id ? 'disabled' : ''} placeholder="Ex: mariasilva">
+      </div>
+      <div class="form-field">
+        <label>Senha ${id ? '(deixe em branco para manter a atual)' : ''}</label>
+        <input type="password" id="user-input-password" ${id ? '' : 'required'} placeholder="••••••••">
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Perfil de Acesso</label>
+          <select id="user-input-role">
+            <option value="gestor" ${role === 'gestor' ? 'selected' : ''}>Gestor (Edição)</option>
+            <option value="visualizador" ${role === 'visualizador' ? 'selected' : ''}>Visualizador (Apenas Leitura)</option>
+            ${(CURRENT_USER && CURRENT_USER.role === 'admin') || role === 'admin' ? `<option value="admin" ${role === 'admin' ? 'selected' : ''}>Administrador</option>` : ''}
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Status</label>
+          <select id="user-input-ativo">
+            <option value="true" ${ativo ? 'selected' : ''}>Ativo</option>
+            <option value="false" ${!ativo ? 'selected' : ''}>Inativo</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" onclick="closeModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar Usuário</button>
+      </div>
+    </form>
+  `);
+}
+
+async function salvarUsuario(e, id) {
+  e.preventDefault();
+  const nome = document.getElementById('user-input-nome').value.trim();
+  const username = document.getElementById('user-input-username').value.trim();
+  const password = document.getElementById('user-input-password').value;
+  const role = document.getElementById('user-input-role').value;
+  const ativo = document.getElementById('user-input-ativo').value === 'true';
+
+  const bodyData = { nome, role, ativo };
+  if (!id) bodyData.username = username;
+  if (password) bodyData.password = password;
+
+  try {
+    const url = id ? `/api/users/${id}` : '/api/users';
+    const method = id ? 'PUT' : 'POST';
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyData)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      closeModal();
+      showToast(id ? 'Usuário atualizado!' : 'Usuário criado com sucesso!');
+      renderConfigUsuarios();
+    } else {
+      alert(data.error || 'Erro ao salvar usuário');
+    }
+  } catch (err) {
+    alert('Erro de conexão ao salvar usuário');
+  }
+}
+
+async function excluirUsuario(id) {
+  if (!confirm('Deseja realmente excluir este usuário?')) return;
+  try {
+    const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (res.ok) {
+      showToast('Usuário excluído');
+      renderConfigUsuarios();
+    } else {
+      alert(data.error || 'Erro ao excluir usuário');
+    }
+  } catch (err) {
+    alert('Erro de conexão ao excluir usuário');
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
 // ─── MODAL ─────────────────────────────────────────────────
-function openModal(){document.getElementById('modal-bg').classList.add('open');}
+function openModal(content){
+  if(content) document.getElementById('modal-content').innerHTML = content;
+  document.getElementById('modal-bg').classList.add('open');
+}
 function closeModal(){document.getElementById('modal-bg').classList.remove('open');}
 document.getElementById('modal-bg').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
 
@@ -1241,9 +2324,12 @@ function doImport(e){
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
 
 // ─── INIT ──────────────────────────────────────────────────
-loadDB();
-updateAlertBadge();
-renderDashboard();
+async function initApp() {
+  await loadDB();
+  updateAlertBadge();
+  renderDashboard();
+}
+initApp();
 </script>
 </body>
 </html>

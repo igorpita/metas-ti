@@ -8,6 +8,7 @@ FLASK_ENV=${FLASK_ENV:-production}
 FLASK_DEBUG=${FLASK_DEBUG:-0}
 PORT=${PORT:-5000}
 WORKERS=${WORKERS:-4}
+GUNICORN_TIMEOUT=${GUNICORN_TIMEOUT:-300}  # a sincronizacao com o GLPI pode levar minutos
 
 # Create database if needed
 python -c "
@@ -35,7 +36,7 @@ else
         --worker-tmp-dir /dev/shm \
         --max-requests 1000 \
         --max-requests-jitter 50 \
-        --timeout 30 \
+        --timeout $GUNICORN_TIMEOUT \
         --access-logfile - \
         --error-logfile - \
         --log-level info \

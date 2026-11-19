@@ -13,7 +13,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
-COPY app.py .
+COPY app.py glpi_service.py matriz_competencias_equipe_ti_oab_ba.csv ./
 COPY templates/ templates/
 COPY static/ static/
 
