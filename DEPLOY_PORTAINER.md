@@ -46,7 +46,7 @@ No Portainer: **Stacks → metas → Editor**. Substitua o conteúdo pelo de [do
 | `GLPI_DB_HOST`, `GLPI_DB_USER`, `GLPI_DB_PASSWORD` | acesso somente leitura ao MySQL do GLPI |
 | `GLPI_DB_NAME`, `GLPI_DB_PORT` | só se diferentes de `glpi` e `3306` |
 | `GLPI_URL` | endereço do GLPI, para os links dos chamados |
-| `TRAEFIK_NETWORK` | nome da rede overlay do Traefik, se não for `network_public` (confira em **Networks** ou na stack de outro serviço publicado por ele) |
+| `TRAEFIK_NETWORK` | nome da rede overlay do Traefik, se não for `vps` (confira em **Networks** ou na stack de outro serviço publicado por ele) |
 | `METAS_TAG` | opcional: fixa uma versão (ex.: `sha-abc1234`); padrão `latest` |
 | `ADMIN_PASSWORD` | opcional: só vale com banco vazio (não é o caso na migração) |
 
