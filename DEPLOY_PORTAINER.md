@@ -14,12 +14,11 @@ Todo push no `main` roda os testes e publica duas tags: `latest` e `sha-<commit>
 
 Acompanhe em **GitHub → Actions → Imagem Docker**. A imagem aparece em **GitHub → perfil → Packages → metas-ti**.
 
-## 2. Dar ao Swarm acesso à imagem (uma vez)
+## 2. Acesso do Swarm à imagem
 
-Pacotes do GHCR nascem **privados**. Escolha um caminho:
+O repositório é público e a imagem também: o Swarm baixa sem credencial, não há nada a configurar. A imagem não contém banco nem `.env`, mas contém o código e [scripts/mapa_pessoas_v1.json](scripts/mapa_pessoas_v1.json) (nomes da equipe), que já estão públicos no repositório.
 
-- **Manter privado (recomendado):** crie no GitHub um *Personal access token (classic)* só com o escopo `read:packages`. No Portainer: **Registries → Add registry → Custom registry**, URL `ghcr.io`, autenticação ligada, usuário do GitHub e o token como senha.
-- **Tornar público:** GitHub → Packages → metas-ti → *Package settings* → *Change visibility*. A imagem não contém banco nem `.env`, mas contém o código e [scripts/mapa_pessoas_v1.json](scripts/mapa_pessoas_v1.json) (nomes da equipe).
+Se um dia o pacote passar a privado (GitHub → Packages → metas-ti → *Package settings*): crie um *Personal access token (classic)* só com o escopo `read:packages` e, no Portainer, **Registries → Add registry → Custom registry**, URL `ghcr.io`, com o usuário do GitHub e o token como senha.
 
 ## 3. Antes de trocar a versão 1: backup
 
@@ -51,7 +50,7 @@ No Portainer: **Stacks → metas → Editor**. Substitua o conteúdo pelo de [do
 | `METAS_TAG` | opcional: fixa uma versão (ex.: `sha-abc1234`); padrão `latest` |
 | `ADMIN_PASSWORD` | opcional: só vale com banco vazio (não é o caso na migração) |
 
-Se o registry for privado, selecione-o na stack. Clique em **Update the stack** com *Re-pull image* ligado.
+Clique em **Update the stack** com *Re-pull image* ligado.
 
 Pela linha de comando, no manager: `docker stack deploy --with-registry-auth -c docker-compose.prod.yml metas`.
 
@@ -90,7 +89,7 @@ Push no `main`, espere o Actions terminar e, no Portainer, **Stacks → metas �
 
 | Sintoma | Causa provável |
 |---|---|
-| Tarefa rejeitada, "No such image" | registry não configurado no Portainer ou pacote privado sem credencial |
+| Tarefa rejeitada, "No such image" | nó sem acesso a `ghcr.io`, tag inexistente em `METAS_TAG` ou pacote tornado privado sem credencial |
 | Container reinicia com erro de permissão em `/app/data` | faltou o `chown` do passo 3 |
 | "O destino já existe" na migração | faltou `--substituir` |
 | Dados antigos continuam aparecendo após migrar | faltou reiniciar o serviço (passo 5.3) |
