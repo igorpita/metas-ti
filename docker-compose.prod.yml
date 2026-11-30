@@ -1,19 +1,18 @@
 # Produção (Docker Swarm / Portainer). Passo a passo: DEPLOY_PORTAINER.md
 # A imagem é publicada pelo GitHub Actions (.github/workflows/docker.yml).
+# Acesso pelo Traefik em https://metas.vps.oab-ba.org.br (nenhuma porta é publicada no nó).
 # SQLite exige UMA réplica só.
 #
 # Os valores ${...} vêm das "Environment variables" da stack no Portainer
-# (ou do ambiente do shell, com docker stack deploy). Nenhum é obrigatório.
+# (ou do ambiente do shell, com docker stack deploy).
 services:
   metas-ti:
     image: ghcr.io/igorpita/metas-ti:${METAS_TAG:-latest}
-    ports:
-      - "5000:5000"
     environment:
       - DATA_DIR=/app/data
       - WORKERS=2
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}                  # só usado se o banco estiver vazio
-      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-0}   # 1 se o acesso for por HTTPS
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-1}   # acesso só por HTTPS, via Traefik
       # Apuração GLPI (usuário MySQL somente leitura). Sem GLPI_DB_HOST a apuração fica desligada.
       - GLPI_DB_HOST=${GLPI_DB_HOST:-}
       - GLPI_DB_PORT=${GLPI_DB_PORT:-3306}
@@ -23,6 +22,8 @@ services:
       - GLPI_URL=${GLPI_URL:-}
     volumes:
       - metas_db:/app/data
+    networks:
+      - traefik
     deploy:
       replicas: 1
       restart_policy:
@@ -33,13 +34,21 @@ services:
         limits:
           cpus: '1'
           memory: 384M
-    networks:
-      - metas-network
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.metas.rule=Host(`metas.vps.oab-ba.org.br`)
+        - traefik.http.services.metas.loadbalancer.server.port=5000
+        - traefik.http.routers.metas.service=metas
+        - traefik.http.routers.metas.tls.certresolver=letsencryptresolver
+        - traefik.http.routers.metas.entrypoints=websecure
+        - traefik.http.routers.metas.tls=true
 
 # Com a stack chamada "metas", este volume é o metas_metas_db — o mesmo da versão 1.
 volumes:
   metas_db:
 
+# Rede overlay já existente, a mesma em que o Traefik está (veja a stack de outro serviço publicado por ele).
 networks:
-  metas-network:
-    driver: overlay
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:-network_public}

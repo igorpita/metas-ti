@@ -46,7 +46,7 @@ No Portainer: **Stacks → metas → Editor**. Substitua o conteúdo pelo de [do
 | `GLPI_DB_HOST`, `GLPI_DB_USER`, `GLPI_DB_PASSWORD` | acesso somente leitura ao MySQL do GLPI |
 | `GLPI_DB_NAME`, `GLPI_DB_PORT` | só se diferentes de `glpi` e `3306` |
 | `GLPI_URL` | endereço do GLPI, para os links dos chamados |
-| `SESSION_COOKIE_SECURE` | `1` se o acesso for por HTTPS |
+| `TRAEFIK_NETWORK` | nome da rede overlay do Traefik, se não for `network_public` (confira em **Networks** ou na stack de outro serviço publicado por ele) |
 | `METAS_TAG` | opcional: fixa uma versão (ex.: `sha-abc1234`); padrão `latest` |
 | `ADMIN_PASSWORD` | opcional: só vale com banco vazio (não é o caso na migração) |
 
@@ -55,6 +55,8 @@ Clique em **Update the stack** com *Re-pull image* ligado.
 Pela linha de comando, no manager: `docker stack deploy --with-registry-auth -c docker-compose.prod.yml metas`.
 
 O nó do Swarm precisa alcançar o MySQL do GLPI na porta 3306.
+
+O acesso é pelo Traefik, em `https://metas.vps.oab-ba.org.br` (labels em `deploy.labels` do compose, certificado pelo `letsencryptresolver`). A porta 5000 deixou de ser publicada no nó, e o cookie de sessão só trafega por HTTPS.
 
 ## 5. Migrar os dados da versão 1
 
@@ -79,7 +81,7 @@ docker service ps metas_metas-ti --no-trunc    # deve estar Running
 docker service logs metas_metas-ti --tail 50   # "Modo PRODUÇÃO (Gunicorn, 2 workers)"
 ```
 
-Abra `http://<nó>:5000`. Para testar o GLPI, no console do container: `flask --app wsgi glpi testar`.
+Abra `https://metas.vps.oab-ba.org.br`. Para testar o GLPI, no console do container: `flask --app wsgi glpi testar`.
 
 ## Atualizações seguintes
 
@@ -93,6 +95,8 @@ Push no `main`, espere o Actions terminar e, no Portainer, **Stacks → metas �
 | Container reinicia com erro de permissão em `/app/data` | faltou o `chown` do passo 3 |
 | "O destino já existe" na migração | faltou `--substituir` |
 | Dados antigos continuam aparecendo após migrar | faltou reiniciar o serviço (passo 5.3) |
+| Deploy falha com "network … not found" | `TRAEFIK_NETWORK` não é o nome da rede do Traefik |
+| 404 ou "Gateway Timeout" no endereço | serviço fora da rede do Traefik, ou DNS de `metas.vps.oab-ba.org.br` não aponta para o Swarm |
 | Tarefa em *Pending* | veja [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 
 Não aumente as réplicas: o banco é SQLite em volume local, só funciona com **uma réplica** e sempre no mesmo nó.
