@@ -1,41 +1,12 @@
-version: '3.8'
-
+# Desenvolvimento local: docker compose up --build
 services:
   metas-ti:
-    image: metas-ti:v1.0
+    build: .
     ports:
       - "5000:5000"
     environment:
-      - FLASK_ENV=production
-      - FLASK_DEBUG=0
+      - FLASK_DEBUG=1
+      - DATA_DIR=/app/data
     volumes:
-      # Persistent database volume
-      - metas_db:/app/data
-    deploy:
-      replicas: 1
-      # Remova constraints se tiver apenas manager ou mix de nós
-      # placement:
-      #   constraints:
-      #     - node.role == worker
-      update_config:
-        parallelism: 1
-        delay: 10s
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
-        window: 120s
-    networks:
-      - metas-network
-
-volumes:
-  metas_db:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: /var/lib/docker/volumes/metas_db/_data
-
-networks:
-  metas-network:
-    driver: overlay
+      - ./gestao:/app/gestao      # hot-reload do código
+      - ./data:/app/data          # mesmo banco usado fora do Docker

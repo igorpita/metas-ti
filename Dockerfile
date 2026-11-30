@@ -1,35 +1,26 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DATA_DIR=/app/data
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements and install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
-COPY app.py glpi_service.py matriz_competencias_equipe_ti_oab_ba.csv ./
-COPY templates/ templates/
-COPY static/ static/
+COPY gestao/ gestao/
+COPY scripts/ scripts/
+COPY wsgi.py entrypoint.sh ./
 
-# Create database directory with proper permissions
-RUN mkdir -p /app/data && chmod 777 /app/data
+RUN chmod +x entrypoint.sh \
+    && useradd --create-home --uid 1000 app \
+    && mkdir -p /app/data && chown app:app /app/data
+USER app
 
-# Copy entrypoint script
-COPY entrypoint.sh .
-RUN chmod +x entrypoint.sh
-
-# Expose port
 EXPOSE 5000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:5000/ || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/login').status == 200 else 1)"
 
-# Run via entrypoint
 ENTRYPOINT ["./entrypoint.sh"]

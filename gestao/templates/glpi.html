@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Apuração GLPI{% endblock %}
+{% set editavel = usuario.pode_editar %}
+{% macro link_num(valor, metrica, tipo, obj, unidade) -%}
+  {%- if valor is none -%}<span class="muted">—</span>
+  {%- else -%}<a href="{{ url_for('glpi.chamados', ano=ano, periodo=periodo, metrica=metrica, tipo=tipo, id=obj.id) }}"
+     title="Ver os chamados deste número">{{ valor|num }}{{ '%' if unidade == '%' else '' }}</a>{%- endif -%}
+{%- endmacro %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Apuração pelo GLPI</h1>
+    <p>Números calculados direto dos chamados. Clique em qualquer número para ver os chamados que o compõem.</p>
+  </div>
+  <div class="filtros">
+    {{ ui.filtros(anos, ano, periodo, lista_equipes, equipe_id) }}
+    <a class="btn btn-sm" href="{{ url_for('glpi.vinculos') }}">Vínculos com o GLPI</a>
+  </div>
+</div>
+
+{% if not configurada %}
+<div class="card">
+  <h2>GLPI não configurado</h2>
+  <p>Defina as variáveis de ambiente abaixo e reinicie o sistema. Use um usuário MySQL <strong>somente leitura</strong>.</p>
+  <pre class="explica">GLPI_DB_HOST=…        GLPI_DB_PORT=3306     GLPI_DB_NAME=glpi
+GLPI_DB_USER=…        GLPI_DB_PASSWORD=…
+GLPI_URL=https://servicedesk.oab-ba.org.br     (para os links dos chamados)</pre>
+</div>
+{% elif erro %}
+<div class="flash flash-erro">{{ erro }}</div>
+{% else %}
+
+<div class="grid grid-kpi">
+  <div class="kpi"><div class="rotulo">Solucionados no período</div><div class="valor">{{ total_periodo|num }}</div>
+    <div class="extra">{{ PERIODOS[periodo][0] }} de {{ ano }}</div></div>
+  <div class="kpi"><div class="rotulo">Indevidos (fora das contas)</div><div class="valor">{{ indevidos|num }}</div>
+    <div class="extra">{% if total_periodo %}{{ (indevidos / total_periodo * 100)|num(1) }}% do total da TI · {% endif %}categoria “0 - Chamado Indevido”</div></div>
+  <div class="kpi"><div class="rotulo">Solucionados por quem não está vinculado</div>
+    <div class="valor {{ 'cor-atencao' if sem_vinculo }}">{{ sem_vinculo|sum(attribute=2)|num }}</div>
+    <div class="extra">detalhes no fim da página</div></div>
+  <div class="kpi"><div class="rotulo">Dados do GLPI</div><div class="valor" style="font-size:16px">{{ dados.carregado_em.strftime('%H:%M') }}</div>
+    <div class="extra"><form method="post" action="{{ url_for('glpi.recarregar', ano=ano, periodo=periodo, equipe=equipe_id) }}" style="display:inline">
+      {{ ui.csrf() }}<button class="btn-link">recarregar agora</button></form> (cache de 5 min)</div></div>
+</div>
+
+{# ── 1. Sugestões para os lançamentos ─────────────────────────────── #}
+<div class="card">
+  <div class="card-titulo"><h2 style="margin:0">Metas apuradas pelo GLPI</h2>
+    <span class="small muted">Indicadores com “Métrica GLPI” definida em <a href="{{ url_for('cadastros.indicadores') }}">Indicadores</a></span></div>
+  {% if not sugestoes %}
+    <p class="vazio">Nenhuma meta deste filtro usa indicador ligado ao GLPI. Defina a métrica do indicador no cadastro.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('glpi.aplicar') }}">
+    {{ ui.csrf() }}
+    <input type="hidden" name="ano" value="{{ ano }}"><input type="hidden" name="periodo" value="{{ periodo }}">
+    <input type="hidden" name="equipe" value="{{ equipe_id or '' }}">
+    <div class="tabela-wrap">
+    <table>
+      <thead><tr><th>Indicador</th><th>Responsável</th><th>Mês</th><th class="num">GLPI</th><th class="num">Lançado hoje</th>
+        <th class="num">Base</th><th>Observação</th>{% if editavel %}<th class="num">Aplicar</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for s in sugestoes %}{% set m = s.meta %}{% set k = '%d-%d'|format(m.id, s.mes) %}
+        <tr class="{{ 'coletiva' if m.coletiva }}">
+          <td>{{ m.indicador.nome }}<div class="small muted">{{ metricas[m.indicador.metrica_glpi].nome }}</div></td>
+          <td>{{ 'Equipe ' ~ m.equipe.nome if m.coletiva else m.pessoa.nome }}</td>
+          <td>{{ MESES[s.mes - 1] }}</td>
+          <td class="num"><strong>{{ s.ap.valor|num }}</strong></td>
+          <td class="num {{ 'cor-atencao' if s.difere }}">{{ s.atual|num }}</td>
+          <td class="num">{% if s.ap.base %}<a href="{{ url_for('glpi.chamados', ano=ano, periodo='M%d'|format(s.mes), metrica=m.indicador.metrica_glpi,
+              tipo='equipe' if m.coletiva else 'pessoa', id=m.equipe_id if m.coletiva else m.pessoa_id) }}">{{ s.ap.base|length }} chamados</a>{% else %}—{% endif %}</td>
+          <td class="small muted">{{ s.ap.observacao }}</td>
+          {% if editavel %}<td class="num">{% if s.ap.valor is not none %}
+            <input type="hidden" name="valor-{{ k }}" value="{{ s.ap.valor }}">
+            <input type="checkbox" name="aplicar" value="{{ k }}" {{ 'checked' if s.difere }}>{% endif %}</td>{% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if editavel %}
+    <div class="acoes-fixas">
+      <button class="btn btn-primario">Aplicar marcados nos lançamentos</button>
+      <span class="small muted">Já vêm marcados os que estão diferentes do lançado. O valor lançado é substituído pelo do GLPI.</span>
+    </div>
+    {% endif %}
+  </form>
+  {% endif %}
+</div>
+
+{# ── 2. Visão geral por equipe e colaborador ─────────────────────── #}
+<div class="card">
+  <h2>Todas as métricas — {{ PERIODOS[periodo][0] }} de {{ ano }}</h2>
+  <p class="small muted" style="margin-top:-4px">Valores do período inteiro: contagens somadas, percentuais e médias recalculados sobre todos os chamados;
+    backlog = foto do último mês.</p>
+  <div class="tabela-wrap">
+  <table>
+    <thead><tr><th>Equipe / colaborador</th>
+      {% for k, mt in metricas.items() %}<th class="num" title="{{ mt.explicacao }}">{{ mt.nome }}{% if mt.unidade != 'un' %} ({{ mt.unidade }}){% endif %}</th>{% endfor %}
+    </tr></thead>
+    {% for eq, lin_eq, linhas in blocos %}
+    <tbody>
+      <tr class="grupo"><td>{{ eq.nome }} <span class="muted" style="font-weight:400">(equipe)</span>
+          {% if not lin_eq.vinculado %}<span class="selo selo-atencao">sem vínculo</span>{% endif %}</td>
+        {% for k, mt in metricas.items() %}{% set v, obs = lin_eq.valores[k] %}
+          <td class="num" title="{{ obs }}">{{ link_num(v, k, 'equipe', eq, mt.unidade) }}</td>{% endfor %}</tr>
+      {% for l in linhas %}
+      <tr><td>{{ l.obj.nome }}{% if not l.vinculado %} <span class="selo selo-atencao">sem vínculo</span>{% endif %}</td>
+        {% for k, mt in metricas.items() %}{% set v, obs = l.valores[k] %}
+          <td class="num" title="{{ obs }}">{{ link_num(v, k, 'pessoa', l.obj, mt.unidade) if not mt.so_equipe else '' }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+
+{# ── 3. Conferência ──────────────────────────────────────────────── #}
+{% if sem_vinculo %}
+<div class="card">
+  <h2>Chamados solucionados por quem não está vinculado a nenhuma pessoa</h2>
+  <p class="small muted" style="margin-top:-4px">Não entram em nenhuma nota individual nem no total das equipes. Se for alguém da equipe,
+    faça o vínculo em <a href="{{ url_for('glpi.vinculos') }}">Vínculos com o GLPI</a>.</p>
+  <table>
+    {% for nome, uid, n in sem_vinculo %}
+      <tr><td>{{ nome }}</td><td class="small muted">{{ 'id GLPI ' ~ uid if uid else '' }}</td><td class="num">{{ n }} chamado(s)</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<details class="explica">
+  <summary><strong>Regras da apuração</strong></summary>
+  <ul>
+    <li>Um chamado é do mês em que foi <strong>solucionado</strong>. O crédito vai para quem <strong>registrou a solução</strong>
+      (a última solução não recusada). Se o chamado foi encerrado sem solução registrada e tem um único técnico
+      atribuído, o crédito vai para esse técnico. A equipe soma os chamados dos seus membros vinculados.</li>
+    <li>Só entram chamados da(s) entidade(s) {{ entidades|join(', ') if entidades else 'todas' }} do GLPI
+      (a da TI); as demais entidades são de outras áreas.</li>
+    <li>Chamados em categorias “0 - Chamado Indevido” ficam fora de todas as métricas, exceto da própria taxa de indevidos.</li>
+    {% for k, mt in metricas.items() %}<li><strong>{{ mt.nome }}</strong>: {{ mt.explicacao }}</li>{% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Equipes{% endblock %}
+{% set ed = usuario.pode_editar %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Equipes</h1><p>A ordem define a sequência nas listas e nos books.</p></div></div>
+<div class="card tabela-wrap">
+<table>
+  <thead><tr><th>Nome</th><th class="num">Ordem</th><th class="num">Pessoas ativas</th><th></th></tr></thead>
+  <tbody>
+  {% for e in equipes %}
+    <tr>
+      <td><input form="f-{{ e.id }}" name="nome" value="{{ e.nome }}" required {{ 'disabled' if not ed }} style="width:100%"></td>
+      <td class="num"><input form="f-{{ e.id }}" class="curto" type="number" name="ordem" value="{{ e.ordem }}" {{ 'disabled' if not ed }}></td>
+      <td class="num">{{ e.pessoas|selectattr('ativo')|list|length }}</td>
+      <td class="num">{% if ed %}
+        <button form="f-{{ e.id }}" class="btn btn-sm">Salvar</button>
+        <button form="d-{{ e.id }}" class="btn btn-sm btn-perigo" data-confirmar="Excluir a equipe {{ e.nome }}?">Excluir</button>
+      {% endif %}</td>
+    </tr>
+  {% endfor %}
+  {% if ed %}
+    <tr>
+      <td><input form="f-novo" name="nome" placeholder="Nova equipe" required style="width:100%"></td>
+      <td class="num"><input form="f-novo" class="curto" type="number" name="ordem" value="{{ equipes|length + 1 }}"></td>
+      <td></td><td class="num"><button form="f-novo" class="btn btn-sm btn-primario">Adicionar</button></td>
+    </tr>
+  {% endif %}
+  </tbody>
+</table>
+</div>
+{% if ed %}
+  {% for e in equipes %}
+    <form id="f-{{ e.id }}" method="post" action="{{ url_for('cadastros.salvar_equipe') }}">{{ ui.csrf() }}<input type="hidden" name="id" value="{{ e.id }}"></form>
+    <form id="d-{{ e.id }}" method="post" action="{{ url_for('cadastros.excluir_equipe', id_=e.id) }}">{{ ui.csrf() }}</form>
+  {% endfor %}
+  <form id="f-novo" method="post" action="{{ url_for('cadastros.salvar_equipe') }}">{{ ui.csrf() }}</form>
+{% endif %}
+{% endblock %}

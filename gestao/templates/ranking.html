@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Ranking{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Ranking</h1>
+    <p>{{ PERIODOS[periodo][0] }} de {{ ano }} · mesma escala para todas as equipes</p>
+  </div>
+  {{ ui.filtros(anos, ano, periodo, lista_equipes, equipe_id) }}
+</div>
+
+<div class="card">
+  {% if ranqueados %}
+  <div class="tabela-wrap">
+  <table>
+    <thead><tr>
+      <th class="pos">{{ 'Geral' if equipe_id else '#' }}</th>{% if equipe_id %}<th class="pos">Equipe</th>{% endif %}
+      <th>Colaborador</th><th>Equipe</th><th class="num">Nota</th><th style="width:28%"></th>
+      <th class="num">Metas</th><th class="num">Cobertura</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for a in ranqueados %}
+      <tr>
+        <td class="pos">{{ a.posicao }}º</td>{% if equipe_id %}<td class="pos">{{ a.posicao_equipe }}º</td>{% endif %}
+        <td><strong>{{ a.dono.nome }}</strong><div class="small muted">{{ a.dono.cargo or '' }}</div></td>
+        <td>{{ a.dono.equipe.nome }}</td>
+        <td class="num">{{ ui.nota_colorida(a.nota) }}</td>
+        <td>{{ ui.barra(a.nota) }}</td>
+        <td class="num">{{ a.metas|length }}</td>
+        <td class="num">{{ a.cobertura|pct }}</td>
+        <td class="num"><a class="btn btn-sm" href="{{ url_for('paineis.book', pessoa_id=a.dono.id, ano=ano, periodo=periodo) }}">Book</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if equipe_id %}<p class="small muted">Posição geral entre {{ total_geral }} colaboradores ranqueados de todas as equipes.</p>{% endif %}
+  {% else %}
+  <p class="vazio">Ninguém tem resultados suficientes neste período.</p>
+  {% endif %}
+</div>
+
+{% if fora %}
+<div class="card">
+  <h2>Fora do ranking ({{ fora|length }})</h2>
+  <p class="small muted">Sem metas no ano ou com cobertura abaixo de {{ COBERTURA_MINIMA|pct }} no período.</p>
+  <table>
+    {% for a in fora %}
+    <tr>
+      <td>{{ a.dono.nome }}</td><td>{{ a.dono.equipe.nome }}</td>
+      <td class="num">{{ a.metas|length }} meta(s)</td>
+      <td class="num">cobertura {{ a.cobertura|pct }}</td>
+      <td class="num">{% if a.nota is not none %}nota parcial {{ a.nota|nota }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{{ ui.como_calcula() }}
+{% endblock %}

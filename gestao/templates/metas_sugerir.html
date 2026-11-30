@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Sugerir alvos{% endblock %}
+{% set editavel = usuario.pode_editar %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Sugerir alvos pelo histórico</h1>
+    <p>Alvo sugerido = média dos últimos meses + uma taxa de desafio. Revise, ajuste o que quiser e aplique.</p>
+  </div>
+  <a class="btn btn-sm" href="{{ url_for('metas.lista', ano=ano, equipe=equipe_id) }}">← Metas do ano</a>
+</div>
+
+<form class="card filtros" method="get">
+  <label>Ano das metas
+    <select name="ano">{% for a in anos %}<option value="{{ a }}" {{ 'selected' if a == ano }}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Equipe
+    <select name="equipe">{% for e in equipes %}<option value="{{ e.id }}" {{ 'selected' if e.id == equipe_id }}>{{ e.nome }}</option>{% endfor %}</select></label>
+  <label>Base
+    <select name="meses">{% for k in (1, 2, 3, 4, 6, 12) %}<option value="{{ k }}" {{ 'selected' if k == n }}>últimos {{ k }} {{ 'mês' if k == 1 else 'meses' }}</option>{% endfor %}</select></label>
+  <label title="Quantidades: média × (1 + desafio). Ex.: 100 chamados, 20% → 120.">Desafio em quantidades (%)
+    <input class="curto" name="desafio" value="{{ desafio|valor_input }}" inputmode="decimal"></label>
+  <label title="Percentuais: avança esta parte do caminho até 100% (ou até 0% quando menor é melhor). Ex.: SLA 90%, 50% → 95%.">Percentuais: % do caminho até o ideal
+    <input class="curto" name="fecha" value="{{ fecha|valor_input }}" inputmode="decimal"></label>
+  <button class="btn btn-sm">Recalcular</button>
+</form>
+
+{% if aviso %}<div class="flash flash-aviso">{{ aviso }}</div>{% endif %}
+
+{% if not linhas %}
+<div class="card vazio">Nenhuma meta para {{ equipe.nome if equipe else 'esta equipe' }} em {{ ano }}. Crie as metas primeiro (o formulário
+  “Adicionar meta” também aceita “alvo pelo histórico”).</div>
+{% else %}
+<form method="post" action="{{ url_for('metas.sugerir') }}">
+  {{ ui.csrf() }}
+  <input type="hidden" name="ano" value="{{ ano }}"><input type="hidden" name="equipe" value="{{ equipe_id }}">
+  <div class="card tabela-wrap">
+  <table>
+    <thead><tr><th>Responsável</th><th>Indicador</th>
+      {% for a, m in meses %}<th class="num">{{ MESES[m - 1] }}/{{ a % 100 }}</th>{% endfor %}
+      <th class="num">Média</th><th>Fonte</th><th class="num">Alvo atual</th><th class="num">Alvo sugerido</th>
+      {% if editavel %}<th class="num">Aplicar</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for l in linhas %}{% set m = l.meta %}
+      <tr class="{{ 'coletiva' if m.coletiva }}">
+        <td>{{ 'Equipe ' ~ m.equipe.nome if m.coletiva else m.pessoa.nome }}</td>
+        <td>{{ m.indicador.nome }} <span class="muted small">({{ m.indicador.unidade }}, {{ 'maior' if m.indicador.sentido == 'maior' else 'menor' }} é melhor)</span></td>
+        {% for k in meses %}<td class="num small">{{ l.vals[k][0]|num if k in l.vals else '—' }}</td>{% endfor %}
+        <td class="num"><strong>{{ l.media|num(1) if l.media is not none else '—' }}</strong></td>
+        <td class="small muted">{{ l.fonte or 'sem histórico' }}</td>
+        <td class="num">{{ m.alvo|num }}</td>
+        <td class="num">{% if l.alvo is not none %}
+          <input class="num {{ 'cor-atencao' if l.muda }}" name="alvo-{{ m.id }}" value="{{ l.alvo|valor_input }}" inputmode="decimal" {{ 'disabled' if not editavel }}>
+          {% else %}<span class="muted">—</span>{% endif %}</td>
+        {% if editavel %}<td class="num">{% if l.alvo is not none %}<input type="checkbox" name="aplicar" value="{{ m.id }}" {{ 'checked' if l.muda }}>{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if editavel %}
+  <div class="acoes-fixas">
+    <button class="btn btn-primario">Aplicar alvos marcados</button>
+    <span class="small muted">Já vêm marcados os que mudam. Os pesos não são alterados.</span>
+  </div>
+  {% endif %}
+</form>
+{% endif %}
+
+<details class="explica">
+  <summary><strong>Como o alvo é sugerido</strong></summary>
+  <ul>
+    <li><strong>Média</strong> dos meses de base que têm valor. Indicadores com métrica GLPI usam o valor apurado no GLPI
+      (a mesma regra que vai medir a meta); os demais usam o resultado lançado.</li>
+    <li><strong>Quantidades</strong> (maior é melhor): média + {{ desafio|num }}%, arredondado para cima. Ex.: 100 chamados/mês → {{ (100 * (1 + desafio / 100))|round(0, 'ceil')|num }}.
+      Quando menor é melhor: média − {{ desafio|num }}%.</li>
+    <li><strong>Percentuais</strong>: o alvo avança {{ fecha|num }}% do caminho até o ideal. Ex.: SLA 90% → {{ (90 + 10 * fecha / 100)|num }}%;
+      backlog vencido 20% → {{ (20 * (1 - fecha / 100))|num }}%. Assim nunca passa de 100%.</li>
+    <li>O alvo é <strong>mensal</strong>, como todos os alvos do sistema. Sem histórico, nada é sugerido: defina o alvo à mão.</li>
+  </ul>
+</details>
+{% endblock %}

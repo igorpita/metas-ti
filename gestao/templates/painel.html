@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Painel{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Painel</h1>
+    <p>{{ PERIODOS[periodo][0] }} de {{ ano }}</p>
+  </div>
+  {{ ui.filtros(anos, ano, periodo) }}
+</div>
+
+{% if sem_metas %}
+<div class="card vazio">
+  <h2>Nenhuma meta definida para {{ ano }}</h2>
+  <p>Comece cadastrando <a href="{{ url_for('cadastros.equipes') }}">equipes</a>,
+    <a href="{{ url_for('cadastros.pessoas') }}">pessoas</a> e
+    <a href="{{ url_for('cadastros.indicadores') }}">indicadores</a>. Depois defina as
+    <a href="{{ url_for('metas.lista', ano=ano) }}">metas do ano</a>.</p>
+</div>
+{% else %}
+
+{% if total_pend %}
+<div class="card">
+  <div class="card-titulo">
+    <h2 style="margin:0">Lançamentos pendentes — {{ MESES_EXTENSO[mes_pend - 1] }}/{{ ano }}</h2>
+    <span class="selo selo-atencao">{{ total_pend }} pendente(s)</span>
+  </div>
+  <div class="filtros">
+    {% for eq in equipes if pendencias.get(eq.equipe.id) %}
+      <a class="btn btn-sm" href="{{ url_for('lancamentos.grade', ano=ano, mes=mes_pend, equipe=eq.equipe.id) }}">
+        {{ eq.equipe.nome }}: {{ pendencias[eq.equipe.id]|length }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Equipes</h2>
+  <div class="tabela-wrap">
+  <table>
+    <thead><tr><th>Equipe</th><th class="num">Membros</th><th>Média das notas individuais</th>
+      <th class="num">Nota das metas coletivas</th><th class="num">Cobertura coletiva</th></tr></thead>
+    <tbody>
+    {% for eq in equipes %}
+      <tr>
+        <td><a href="{{ url_for('paineis.ranking', ano=ano, periodo=periodo, equipe=eq.equipe.id) }}">{{ eq.equipe.nome }}</a></td>
+        <td class="num">{{ eq.membros }}</td>
+        <td><div style="display:flex;gap:10px;align-items:center">{{ ui.nota_colorida(eq.media_membros) }}
+          <div style="flex:1">{{ ui.barra(eq.media_membros) }}</div></div></td>
+        <td class="num">{{ ui.nota_colorida(eq.coletiva.nota) if eq.coletiva.metas else '—' }}</td>
+        <td class="num">{{ eq.coletiva.cobertura|pct if eq.coletiva.metas else '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-titulo"><h2 style="margin:0">Top 5 geral</h2>
+      <a class="small" href="{{ url_for('paineis.ranking', ano=ano, periodo=periodo) }}">Ranking completo →</a></div>
+    {% if ranking %}
+    <table>
+      {% for a in ranking %}
+      <tr>
+        <td class="pos">{{ a.posicao }}º</td>
+        <td><a href="{{ url_for('paineis.book', pessoa_id=a.dono.id, ano=ano, periodo=periodo) }}">{{ a.dono.nome }}</a>
+          <div class="small muted">{{ a.dono.equipe.nome }}</div></td>
+        <td class="num">{{ ui.nota_colorida(a.nota) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="vazio">Ainda sem resultados suficientes no período.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Metas individuais abaixo do esperado</h2>
+    {% if alertas %}
+    <table>
+      {% for pessoa, am in alertas %}
+      <tr>
+        <td>{{ pessoa.nome }}<div class="small muted">{{ am.meta.indicador.nome }}</div></td>
+        <td class="num">{{ ui.nota_colorida(am.nota, am.meta.indicador.tolerancia) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="vazio">Nenhuma meta abaixo da tolerância. 🎯</p>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

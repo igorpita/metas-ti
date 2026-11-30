@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Metas TI{% endblock %} · Metas TI</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+{% macro item(endpoint, rotulo, prefixo=None) -%}
+  <a href="{{ url_for(endpoint) }}" class="{{ 'ativo' if request.endpoint and request.endpoint.startswith(prefixo or endpoint) }}">{{ rotulo }}</a>
+{%- endmacro %}
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo">Metas TI<small>Acompanhamento de metas da equipe</small></div>
+    <nav class="nav">
+      <div class="nav-titulo">Acompanhamento</div>
+      {{ item('paineis.painel', 'Painel') }}
+      {{ item('paineis.ranking', 'Ranking') }}
+      {{ item('paineis.books', 'Books individuais', 'paineis.book') }}
+      <div class="nav-titulo">Rotina</div>
+      {{ item('lancamentos.grade', 'Lançar resultados', 'lancamentos.') }}
+      {{ item('glpi.apuracao', 'Apuração GLPI', 'glpi.') }}
+      {{ item('metas.lista', 'Metas do ano', 'metas.') }}
+      <div class="nav-titulo">Cadastros</div>
+      {{ item('cadastros.pessoas', 'Pessoas', 'cadastros.pessoa') }}
+      {{ item('cadastros.equipes', 'Equipes', 'cadastros.equipe') }}
+      {{ item('cadastros.indicadores', 'Indicadores', 'cadastros.indicador') }}
+      {% if usuario.is_admin %}
+      <div class="nav-titulo">Administração</div>
+      {{ item('usuarios.lista', 'Usuários', 'usuarios.') }}
+      {% endif %}
+    </nav>
+    <div class="sidebar-rodape">
+      <div><strong>{{ usuario.nome }}</strong></div>
+      <div class="muted">{{ usuario.PAPEIS[usuario.papel] }}</div>
+      <form method="post" action="{{ url_for('auth.logout') }}" style="margin-top:8px">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn-link">Sair</button>
+      </form>
+    </div>
+  </aside>
+  <main class="main">
+    {% for cat, msg in get_flashed_messages(with_categories=true) %}
+      <div class="flash flash-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+    {% block conteudo %}{% endblock %}
+  </main>
+</div>
+<script>
+// Botões com data-confirmar pedem confirmação antes de enviar.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-confirmar]');
+  if (b && !confirm(b.dataset.confirmar)) e.preventDefault();
+});
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

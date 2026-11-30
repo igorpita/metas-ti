@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Indicadores{% endblock %}
+{% set ed = usuario.pode_editar %}
+{% macro campos(f, i=None) %}
+  <td><input form="{{ f }}" name="nome" value="{{ i.nome if i }}" placeholder="Nome do indicador" required {{ 'disabled' if not ed }} style="width:100%">
+    <input form="{{ f }}" name="descricao" value="{{ (i.descricao or '') if i }}" placeholder="Como é apurado (opcional)" {{ 'disabled' if not ed }}
+      style="width:100%;margin-top:4px;font-size:12px"></td>
+  <td><input form="{{ f }}" class="curto" name="unidade" value="{{ i.unidade if i else 'un' }}" {{ 'disabled' if not ed }}></td>
+  <td><select form="{{ f }}" name="sentido" {{ 'disabled' if not ed }}>
+    {% for k, v in sentidos.items() %}<option value="{{ k }}" {{ 'selected' if i and i.sentido == k }}>{{ v }}</option>{% endfor %}
+  </select></td>
+  <td class="num"><input form="{{ f }}" class="curto" name="tolerancia" value="{{ i.tolerancia|valor_input if i else '5' }}" inputmode="decimal" {{ 'disabled' if not ed }}></td>
+  <td><select form="{{ f }}" name="equipe_id" {{ 'disabled' if not ed }}>
+    <option value="">Todas</option>
+    {% for e in equipes %}<option value="{{ e.id }}" {{ 'selected' if i and i.equipe_id == e.id }}>{{ e.nome }}</option>{% endfor %}
+  </select></td>
+  <td><select form="{{ f }}" name="metrica_glpi" {{ 'disabled' if not ed }} title="Se preenchido, o valor pode ser apurado automaticamente na Apuração GLPI">
+    <option value="">Manual</option>
+    {% for k, m in metricas_glpi.items() %}<option value="{{ k }}" {{ 'selected' if i and i.metrica_glpi == k }}>GLPI: {{ m.nome }}</option>{% endfor %}
+  </select></td>
+  <td class="num"><input form="{{ f }}" type="checkbox" name="ativo" value="1" {{ 'checked' if not i or i.ativo }} {{ 'disabled' if not ed }}></td>
+{% endmacro %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Indicadores</h1>
+  <p>O catálogo do que se mede. O alvo e o peso de cada pessoa são definidos em <a href="{{ url_for('metas.lista') }}">Metas do ano</a>.</p></div></div>
+<p class="explica"><strong>Tolerância</strong>: quantos pontos abaixo de 100 ainda contam como “atenção” (amarelo) em vez de “abaixo” (vermelho).
+  Ela só muda a cor e não altera a nota.</p>
+<div class="card tabela-wrap">
+<table>
+  <thead><tr><th>Indicador</th><th>Unid.</th><th>Sentido</th><th class="num">Tolerância</th><th>Equipe</th><th>Fonte</th><th class="num">Ativo</th><th></th></tr></thead>
+  <tbody>
+  {% if ed %}
+    <tr>{{ campos('f-novo') }}<td class="num"><button form="f-novo" class="btn btn-sm btn-primario">Adicionar</button></td></tr>
+  {% endif %}
+  {% for i in indicadores %}
+    <tr class="{{ 'inativo' if not i.ativo }}">{{ campos('f-%d'|format(i.id), i) }}
+      <td class="num">{% if ed %}
+        <button form="f-{{ i.id }}" class="btn btn-sm">Salvar</button>
+        <button form="d-{{ i.id }}" class="btn btn-sm btn-perigo" data-confirmar="Excluir o indicador {{ i.nome }}?">Excluir</button>
+      {% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if ed %}
+  {% for i in indicadores %}
+    <form id="f-{{ i.id }}" method="post" action="{{ url_for('cadastros.salvar_indicador') }}">{{ ui.csrf() }}<input type="hidden" name="id" value="{{ i.id }}"></form>
+    <form id="d-{{ i.id }}" method="post" action="{{ url_for('cadastros.excluir_indicador', id_=i.id) }}">{{ ui.csrf() }}</form>
+  {% endfor %}
+  <form id="f-novo" method="post" action="{{ url_for('cadastros.salvar_indicador') }}">{{ ui.csrf() }}</form>
+{% endif %}
+{% endblock %}

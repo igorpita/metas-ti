@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Lançar resultados{% endblock %}
+{% set editavel = usuario.pode_editar %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Lançar resultados</h1>
+    <p>{{ MESES_EXTENSO[mes - 1] }}/{{ ano }} ·
+      {% if total %}{{ total - pendentes }} de {{ total }} lançados{% else %}sem metas para esta equipe{% endif %}</p>
+  </div>
+  <form class="filtros" method="get">
+    <label>Equipe
+      <select name="equipe" onchange="this.form.submit()">
+        {% for e in equipes %}<option value="{{ e.id }}" {{ 'selected' if e.id == equipe_id }}>{{ e.nome }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Mês
+      <select name="mes" onchange="this.form.submit()">
+        {% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if m == mes }}>{{ MESES_EXTENSO[m - 1] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Ano
+      <select name="ano" onchange="this.form.submit()">
+        {% for a in anos %}<option value="{{ a }}" {{ 'selected' if a == ano }}>{{ a }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+{% if not grupos %}
+<div class="card vazio">
+  <p>Nenhuma meta definida para esta equipe em {{ ano }}.</p>
+  <a class="btn" href="{{ url_for('metas.lista', ano=ano, equipe=equipe_id) }}">Definir metas</a>
+</div>
+{% else %}
+{% if editavel %}
+<p class="small muted nao-imprimir">
+  Dica: <strong>Enter</strong> desce para a próxima linha. Você pode <strong>colar uma coluna inteira do Excel</strong>
+  no primeiro campo e os valores preenchem as linhas seguintes, na ordem da tela. Deixe o alvo em branco para usar o alvo do ano.
+</p>
+{% endif %}
+<form method="post" id="form-lancamentos" autocomplete="off">
+  {{ ui.csrf() }}
+  <input type="hidden" name="ano" value="{{ ano }}">
+  <input type="hidden" name="mes" value="{{ mes }}">
+  <input type="hidden" name="equipe" value="{{ equipe_id }}">
+  <div class="card tabela-wrap">
+  <table>
+    <thead><tr><th>Responsável</th><th class="num">Alvo do mês</th><th class="num">Realizado</th>
+      <th class="num">Nota</th><th>Situação</th></tr></thead>
+    {% for ind, linhas in grupos %}
+    <tbody>
+      <tr class="grupo"><td colspan="5">{{ ind.nome }}
+        <span class="muted" style="font-weight:400">· {{ ind.unidade }} · {{ 'maior é melhor' if ind.sentido == 'maior' else 'menor é melhor' }}</span>
+        {% if ind.metrica_glpi %}<a class="small nao-imprimir" style="font-weight:400;margin-left:8px"
+          href="{{ url_for('glpi.apuracao', ano=ano, periodo='M%d'|format(mes), equipe=equipe_id) }}">apurar no GLPI →</a>{% endif %}</td></tr>
+      {% for l in linhas %}{% set m = l.meta %}
+      {% set v_real = enviado.get('r-%d'|format(m.id)) if enviado else l.realizado|valor_input %}
+      {% set v_alvo = enviado.get('a-%d'|format(m.id)) if enviado else l.alvo_mes|valor_input %}
+      <tr class="{{ 'coletiva' if m.coletiva }}" data-sentido="{{ ind.sentido }}" data-alvo="{{ m.alvo }}" data-tol="{{ ind.tolerancia }}">
+        <td>{{ 'Equipe (meta coletiva)' if m.coletiva else m.pessoa.nome }}</td>
+        <td class="num"><input class="num col-a" name="a-{{ m.id }}" value="{{ v_alvo }}" placeholder="{{ m.alvo|num }}"
+             inputmode="decimal" {{ 'disabled' if not editavel }} aria-label="Alvo do mês"></td>
+        <td class="num"><input class="num col-r" name="r-{{ m.id }}" value="{{ v_real }}"
+             inputmode="decimal" {{ 'disabled' if not editavel }} aria-label="Realizado"></td>
+        <td class="num"><strong class="nota">—</strong></td>
+        <td class="situacao"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  </div>
+  {% if editavel %}
+  <div class="acoes-fixas">
+    <button class="btn btn-primario">Salvar lançamentos</button>
+    <span class="small muted" id="aviso-alteracoes"></span>
+  </div>
+  {% endif %}
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>window.TETO = {{ TETO }};</script>
+<script src="{{ url_for('static', filename='lancamentos.js') }}"></script>
+{% endblock %}

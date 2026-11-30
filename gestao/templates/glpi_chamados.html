@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block titulo %}Chamados — {{ metrica.nome }}{% endblock %}
+{% macro dt(v) %}{{ v.strftime('%d/%m/%Y %H:%M') if v else '—' }}{% endmacro %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>{{ metrica.nome }} — {{ dono.nome }}{{ ' (equipe)' if tipo == 'equipe' }}</h1>
+    <p>{{ PERIODOS[periodo][0] }} de {{ ano }} · resultado do período:
+      <strong>{{ consolidado|num }}{{ '%' if metrica.unidade == '%' else ' ' ~ metrica.unidade }}</strong></p>
+    <p class="small">{{ metrica.explicacao }}</p>
+  </div>
+  <a class="btn" href="{{ url_for('glpi.apuracao', ano=ano, periodo=periodo) }}">← Apuração</a>
+</div>
+
+{% set marca = {'chamados': 'Contado', 'incidentes': 'Contado', 'sla': 'No prazo', 'tempo_medio': 'Contado',
+                'backlog_vencido': 'Vencido', 'indevidos': 'Indevido', 'resolucao_equipe': 'Da equipe'}[chave] %}
+{% for mes, ap in meses %}
+<div class="card">
+  <div class="card-titulo">
+    <h2 style="margin:0">{{ MESES_EXTENSO[mes - 1] }}: {{ ap.valor|num }}{{ '%' if metrica.unidade == '%' else ' ' ~ metrica.unidade }}</h2>
+    <span class="small muted">{{ ap.base|length }} chamado(s) na base{% if chave in ('sla', 'backlog_vencido', 'resolucao_equipe', 'indevidos') %},
+      {{ ap.destaque|length }} {{ marca|lower }}{% endif %}{% if ap.observacao %} · {{ ap.observacao }}{% endif %}</span>
+  </div>
+  {% if ap.base %}
+  <div class="tabela-wrap">
+  <table>
+    <thead><tr><th>#</th><th>Título</th><th>Categoria</th><th>Abertura</th><th>Solução</th><th>Prazo</th>
+      <th class="num">Tempo (h)</th><th>Solucionado por</th><th>Técnicos atribuídos</th><th>{{ marca }}</th></tr></thead>
+    <tbody>
+    {% for c in ap.base|sort(attribute='id') %}
+      <tr>
+        <td>{% if link(c.id) %}<a href="{{ link(c.id) }}" target="_blank" rel="noopener">{{ c.id }}</a>{% else %}{{ c.id }}{% endif %}</td>
+        <td>{{ c.titulo }}<div class="small muted">{{ 'Incidente' if c.incidente else 'Requisição' }}</div></td>
+        <td class="small">{{ c.categoria or '—' }}</td>
+        <td class="small">{{ dt(c.abertura) }}</td>
+        <td class="small">{{ dt(c.solucao) }}</td>
+        <td class="small">{{ dt(c.prazo) }}</td>
+        <td class="num">{{ (c.duracao_seg / 3600)|num if c.duracao_seg else '—' }}</td>
+        <td class="small">{{ nomes.get(c.autor_solucao, c.autor_solucao or '—') }}
+          {% if c.autor_por_atribuicao %}<div class="cor-atencao" title="Encerrado sem solução registrada: crédito ao técnico atribuído">sem solução registrada</div>{% endif %}</td>
+        <td class="small">{% for t in c.tecnicos %}{{ nomes.get(t, t) }}{{ ', ' if not loop.last }}{% else %}—{% endfor %}</td>
+        <td>{{ ('<span class="selo selo-ok">sim</span>' if c.id in ap.destaque else '<span class="selo selo-sem">não</span>')|safe }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

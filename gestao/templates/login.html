@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Metas TI</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<div class="login">
+  <div class="card">
+    <h1>Metas TI</h1>
+    <p class="muted small">Acompanhamento de metas da equipe</p>
+    {% for cat, msg in get_flashed_messages(with_categories=true) %}
+      <div class="flash flash-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+    <form method="post">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label for="username">Usuário</label>
+      <input id="username" name="username" autocomplete="username" required autofocus>
+      <label for="senha">Senha</label>
+      <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+      <button class="btn btn-primario" style="width:100%;margin-top:18px">Entrar</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

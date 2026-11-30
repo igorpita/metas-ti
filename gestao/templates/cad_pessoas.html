@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Pessoas{% endblock %}
+{% set ed = usuario.pode_editar %}
+{% macro campos(f, p=None) %}
+  <td><input form="{{ f }}" name="nome" value="{{ p.nome if p }}" placeholder="Nome" required {{ 'disabled' if not ed }} style="width:100%"></td>
+  <td><input form="{{ f }}" name="cargo" value="{{ (p.cargo or '') if p }}" placeholder="Cargo" {{ 'disabled' if not ed }}></td>
+  <td><select form="{{ f }}" name="equipe_id" required {{ 'disabled' if not ed }}>
+    {% if not p %}<option value="">Equipe…</option>{% endif %}
+    {% for e in equipes %}<option value="{{ e.id }}" {{ 'selected' if p and p.equipe_id == e.id }}>{{ e.nome }}</option>{% endfor %}
+  </select></td>
+  <td class="num"><input form="{{ f }}" type="checkbox" name="ativo" value="1" {{ 'checked' if not p or p.ativo }} {{ 'disabled' if not ed }}></td>
+{% endmacro %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Pessoas</h1>
+  <p>Quem sai da equipe deve ser <strong>desativado</strong>, não excluído. Assim o histórico de resultados é mantido.</p></div></div>
+<div class="card tabela-wrap">
+<table>
+  <thead><tr><th>Nome</th><th>Cargo</th><th>Equipe</th><th class="num">Ativo</th><th></th></tr></thead>
+  <tbody>
+  {% if ed %}
+    <tr>{{ campos('f-novo') }}<td class="num"><button form="f-novo" class="btn btn-sm btn-primario">Adicionar</button></td></tr>
+  {% endif %}
+  {% for p in pessoas %}
+    <tr class="{{ 'inativo' if not p.ativo }}">{{ campos('f-%d'|format(p.id), p) }}
+      <td class="num">
+        <a class="btn btn-sm" href="{{ url_for('paineis.book', pessoa_id=p.id) }}">Book</a>
+        {% if ed %}
+        <button form="f-{{ p.id }}" class="btn btn-sm">Salvar</button>
+        <button form="d-{{ p.id }}" class="btn btn-sm btn-perigo" data-confirmar="Excluir {{ p.nome }}?">Excluir</button>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if ed %}
+  {% for p in pessoas %}
+    <form id="f-{{ p.id }}" method="post" action="{{ url_for('cadastros.salvar_pessoa') }}">{{ ui.csrf() }}<input type="hidden" name="id" value="{{ p.id }}"></form>
+    <form id="d-{{ p.id }}" method="post" action="{{ url_for('cadastros.excluir_pessoa', id_=p.id) }}">{{ ui.csrf() }}</form>
+  {% endfor %}
+  <form id="f-novo" method="post" action="{{ url_for('cadastros.salvar_pessoa') }}">{{ ui.csrf() }}</form>
+{% endif %}
+{% endblock %}

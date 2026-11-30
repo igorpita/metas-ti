@@ -1,0 +1,116 @@
+{% import '_macros.html' as ui with context %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if livros|length == 1 %}Book — {{ livros[0].av.dono.nome }}{% else %}Books{% endif %} · {{ PERIODOS[periodo][0] }} {{ ano }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<div class="book-barra">
+  <a class="btn btn-sm" href="{{ url_for('paineis.ranking', ano=ano, periodo=periodo) }}">← Voltar</a>
+  <form class="filtros" method="get" action="{{ url_for('paineis.books') }}">
+    <label>Ano <input class="curto" type="number" name="ano" value="{{ ano }}"></label>
+    <label>Período
+      <select name="periodo" onchange="this.form.submit()">
+        {% for cod, (rotulo, _) in PERIODOS.items() %}
+          <option value="{{ cod }}" {{ 'selected' if cod == periodo }}>{{ rotulo }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if lista_equipes %}
+    <label>Equipe
+      <select name="equipe" onchange="this.form.submit()">
+        <option value="">Todas</option>
+        {% for e in lista_equipes %}<option value="{{ e.id }}" {{ 'selected' if e.id == equipe_id }}>{{ e.nome }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Colaborador
+      <select name="pessoa" onchange="this.form.submit()">
+        <option value="">Todos{{ ' da equipe' if equipe_id }}</option>
+        {% for p in lista_pessoas %}<option value="{{ p.id }}" {{ 'selected' if p.id == pessoa_id }}>{{ p.nome }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <button class="btn btn-sm">Atualizar</button>
+  </form>
+  <span class="muted small">{{ livros|length }} book(s)</span>
+  <button class="btn btn-primario btn-sm" onclick="window.print()" style="margin-left:auto">Imprimir / salvar em PDF</button>
+</div>
+
+{% for l in livros %}
+{% set a = l.av %}{% set p = a.dono %}
+<section class="book">
+  <div class="book-cab">
+    <div>
+      <div class="muted small">Book de desempenho · {{ PERIODOS[periodo][0] }} de {{ ano }}</div>
+      <h1>{{ p.nome }}</h1>
+      <div class="muted">{{ p.cargo or 'Colaborador' }} · {{ p.equipe.nome }}</div>
+    </div>
+    <div class="muted small" style="text-align:right">Gerado em {{ hoje.strftime('%d/%m/%Y') }}</div>
+  </div>
+
+  <div class="grid grid-kpi">
+    <div class="kpi"><div class="rotulo">Nota geral</div>
+      <div class="valor cor-{{ a.nota|classe_nota }}">{{ a.nota|nota }}</div>
+      <div class="extra">de 0 a {{ TETO|num }} · 100 = metas atingidas</div></div>
+    <div class="kpi"><div class="rotulo">Posição geral</div>
+      <div class="valor">{{ a.posicao ~ 'º' if a.posicao else '—' }}</div>
+      <div class="extra">{{ 'de ' ~ l.total ~ ' colaboradores' if a.posicao else 'fora do ranking' }}</div></div>
+    <div class="kpi"><div class="rotulo">Posição na equipe</div>
+      <div class="valor">{{ a.posicao_equipe ~ 'º' if a.posicao_equipe else '—' }}</div>
+      <div class="extra">{{ 'de ' ~ l.total_equipe ~ ' em ' ~ p.equipe.nome if a.posicao_equipe else '' }}</div></div>
+    <div class="kpi"><div class="rotulo">Cobertura</div>
+      <div class="valor">{{ a.cobertura|pct }}</div>
+      <div class="extra">do peso das metas com resultado</div></div>
+  </div>
+
+  <h2>Minhas metas</h2>
+  {% for am in a.metas|sort(attribute='meta.peso', reverse=true) %}
+  {% set ind = am.meta.indicador %}
+  <div class="book-meta">
+    <div class="book-meta-cab">
+      <div><strong>{{ ind.nome }}</strong>
+        <span class="small muted">· alvo {{ am.meta.alvo|num }} {{ ind.unidade }} ·
+          {{ 'maior é melhor' if ind.sentido == 'maior' else 'menor é melhor' }} · peso {{ am.meta.peso|num }}</span></div>
+      <div>{{ am.status|selo }} <strong class="cor-{{ am.status }}">{{ am.nota|nota }}</strong></div>
+    </div>
+    <div class="book-meta-corpo">
+      <table>
+        <tr><th></th>{% for m in am.meses %}<th>{{ MESES[m.mes - 1] }}</th>{% endfor %}</tr>
+        <tr><th>Alvo</th>{% for m in am.meses %}<td>{{ m.alvo|num }}</td>{% endfor %}</tr>
+        <tr><th>Real.</th>{% for m in am.meses %}<td class="cor-{{ m.status }}"><strong>{{ m.realizado|num if m.realizado is not none else '·' }}</strong></td>{% endfor %}</tr>
+      </table>
+      {{ grafico_meses(am) }}
+    </div>
+  </div>
+  {% else %}
+  <p class="muted">Nenhuma meta individual definida para {{ ano }}.</p>
+  {% endfor %}
+
+  {% if l.coletiva and l.coletiva.metas %}
+  <h2 style="margin-top:18px">Metas coletivas da equipe {{ p.equipe.nome }}</h2>
+  <p class="small muted" style="margin-top:-6px">Para contexto: não entram na sua nota individual.</p>
+  <table>
+    <thead><tr><th>Indicador</th><th class="num">Alvo</th><th class="num">Meses apurados</th><th class="num">Nota</th><th></th></tr></thead>
+    {% for am in l.coletiva.metas %}
+    <tr>
+      <td>{{ am.meta.indicador.nome }}</td>
+      <td class="num">{{ am.meta.alvo|num }} {{ am.meta.indicador.unidade }}</td>
+      <td class="num">{{ am.meses_apurados }}</td>
+      <td class="num"><strong class="cor-{{ am.status }}">{{ am.nota|nota }}</strong></td>
+      <td>{{ am.status|selo }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  <div style="margin-top:18px">{{ ui.como_calcula() }}</div>
+</section>
+{% else %}
+<section class="book"><p class="vazio">Nenhum colaborador encontrado para este filtro.</p></section>
+{% endfor %}
+<script>document.querySelectorAll('.book details').forEach(d => { window.addEventListener('beforeprint', () => d.open = true); });</script>
+</body>
+</html>

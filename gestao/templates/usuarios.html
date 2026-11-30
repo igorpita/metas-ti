@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Usuários{% endblock %}
+{% macro campos(f, u=None) %}
+  <td><input form="{{ f }}" name="nome" value="{{ u.nome if u }}" placeholder="Nome" required></td>
+  <td><input form="{{ f }}" name="username" value="{{ u.username if u }}" placeholder="usuario" required></td>
+  <td><select form="{{ f }}" name="papel">
+    {% for k, v in papeis.items() %}<option value="{{ k }}" {{ 'selected' if (u and u.papel == k) or (not u and k == 'gestor') }}>{{ v }}</option>{% endfor %}
+  </select></td>
+  <td><input form="{{ f }}" type="password" name="senha" autocomplete="new-password" minlength="{{ senha_minima }}"
+    placeholder="{{ 'Nova senha (opcional)' if u else 'Senha' }}" {{ 'required' if not u }}></td>
+  <td class="num"><input form="{{ f }}" type="checkbox" name="ativo" value="1" {{ 'checked' if not u or u.ativo }}></td>
+{% endmacro %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Usuários</h1>
+    <p><strong>Gestor</strong> lança resultados e edita metas e cadastros. <strong>Somente leitura</strong> só consulta. <strong>Administrador</strong> também gerencia usuários.</p></div>
+  <a class="btn" href="{{ url_for('usuarios.backup') }}">Baixar backup do banco</a>
+</div>
+<div class="card tabela-wrap">
+<table>
+  <thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Senha</th><th class="num">Ativo</th><th></th></tr></thead>
+  <tbody>
+  {% for u in usuarios %}
+    <tr class="{{ 'inativo' if not u.ativo }}">{{ campos('f-%d'|format(u.id), u) }}
+      <td class="num"><button form="f-{{ u.id }}" class="btn btn-sm">Salvar</button></td></tr>
+  {% endfor %}
+    <tr>{{ campos('f-novo') }}<td class="num"><button form="f-novo" class="btn btn-sm btn-primario">Adicionar</button></td></tr>
+  </tbody>
+</table>
+</div>
+{% for u in usuarios %}
+  <form id="f-{{ u.id }}" method="post" action="{{ url_for('usuarios.salvar') }}">{{ ui.csrf() }}<input type="hidden" name="id" value="{{ u.id }}"></form>
+{% endfor %}
+<form id="f-novo" method="post" action="{{ url_for('usuarios.salvar') }}">{{ ui.csrf() }}</form>
+{% endblock %}

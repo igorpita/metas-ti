@@ -1,0 +1,55 @@
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{# Barra de filtros GET: ano, período e (opcional) equipe. Envia ao mudar. #}
+{% macro filtros(anos, ano, periodo=None, equipes=None, equipe_id=None, todas=True) %}
+<form class="filtros nao-imprimir" method="get">
+  <label>Ano
+    <select name="ano" onchange="this.form.submit()">
+      {% for a in anos %}<option value="{{ a }}" {{ 'selected' if a == ano }}>{{ a }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if periodo %}
+  <label>Período
+    <select name="periodo" onchange="this.form.submit()">
+      {% for cod, (rotulo, _) in PERIODOS.items() %}
+        <option value="{{ cod }}" {{ 'selected' if cod == periodo }}>{{ rotulo }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  {% if equipes is not none %}
+  <label>Equipe
+    <select name="equipe" onchange="this.form.submit()">
+      {% if todas %}<option value="">Todas</option>{% endif %}
+      {% for e in equipes %}<option value="{{ e.id }}" {{ 'selected' if e.id == equipe_id }}>{{ e.nome }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <noscript><button class="btn btn-sm">Aplicar</button></noscript>
+</form>
+{% endmacro %}
+
+{% macro barra(nota) %}
+{%- set st = nota|classe_nota -%}
+<div class="barra"><span class="b-{{ st }}" style="width:{{ ((nota or 0) / TETO * 100)|round(1) }}%"></span></div>
+{% endmacro %}
+
+{% macro nota_colorida(nota, tolerancia=5) %}
+<strong class="cor-{{ nota|classe_nota(tolerancia) }}">{{ nota|nota }}</strong>
+{% endmacro %}
+
+{% macro como_calcula() %}
+<details class="explica">
+  <summary><strong>Como a nota é calculada</strong></summary>
+  <ol>
+    <li><strong>Nota do mês</strong> de cada meta = % de atingimento do alvo (0 a {{ TETO|num }}).
+      “Maior é melhor”: realizado ÷ alvo. “Menor é melhor”: alvo ÷ realizado.</li>
+    <li><strong>Nota da meta no período</strong> = média das notas dos meses com resultado lançado.</li>
+    <li><strong>Nota da pessoa</strong> = média das notas das metas, ponderada pelo peso de cada meta.</li>
+    <li><strong>Cobertura</strong> = parte do peso total que já tem resultado. Só entra no ranking quem tem
+      cobertura de pelo menos {{ COBERTURA_MINIMA|pct }}.</li>
+  </ol>
+  Como todos são medidos pelo % de atingimento das próprias metas, o ranking compara pessoas de equipes diferentes
+  na mesma escala. A justiça depende de alvos igualmente desafiadores entre as equipes.
+</details>
+{% endmacro %}

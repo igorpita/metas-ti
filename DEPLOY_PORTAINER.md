@@ -1,257 +1,99 @@
-# Deploy em Docker Swarm com Portainer
+# Deploy no Docker Swarm com Portainer
 
-## Pré-requisitos
+A imagem é construída pelo GitHub Actions e publicada no GHCR. O Swarm só baixa a imagem; não é preciso Docker na máquina de desenvolvimento nem build no servidor.
 
-- Docker Swarm iniciado (ou ingressado em um cluster)
-- Portainer rodando no seu ambiente (instalado em seu Swarm)
-- Git instalado
-- Repositório clonado/sincronizado
-
-## Opção 1: Deploy via CLI Docker (Recomendado para validação)
-
-### 1. Build da imagem Docker
-
-```bash
-# No diretório raiz do projeto
-docker build -t seu-registry/metas-ti:v1.0 .
-
-# Ou se usar Docker Hub:
-docker build -t seu-usuario/metas-ti:v1.0 .
+```
+push no main ──> GitHub Actions (testes + build) ──> ghcr.io/igorpita/metas-ti:latest ──> stack "metas" no Portainer
 ```
 
-### 2. Push para registry
+Arquivos envolvidos: [.github/workflows/docker.yml](.github/workflows/docker.yml), [Dockerfile](Dockerfile), [docker-compose.prod.yml](docker-compose.prod.yml).
+
+## 1. Publicar a imagem
+
+Todo push no `main` roda os testes e publica duas tags: `latest` e `sha-<commit>`. Uma tag git `v*` (ex.: `git tag v2.0 && git push origin v2.0`) publica a tag de mesmo nome.
+
+Acompanhe em **GitHub → Actions → Imagem Docker**. A imagem aparece em **GitHub → perfil → Packages → metas-ti**.
+
+## 2. Dar ao Swarm acesso à imagem (uma vez)
+
+Pacotes do GHCR nascem **privados**. Escolha um caminho:
+
+- **Manter privado (recomendado):** crie no GitHub um *Personal access token (classic)* só com o escopo `read:packages`. No Portainer: **Registries → Add registry → Custom registry**, URL `ghcr.io`, autenticação ligada, usuário do GitHub e o token como senha.
+- **Tornar público:** GitHub → Packages → metas-ti → *Package settings* → *Change visibility*. A imagem não contém banco nem `.env`, mas contém o código e [scripts/mapa_pessoas_v1.json](scripts/mapa_pessoas_v1.json) (nomes da equipe).
+
+## 3. Antes de trocar a versão 1: backup
+
+No nó onde a stack roda:
 
 ```bash
-# Se usar Docker Hub
-docker login
-docker push seu-usuario/metas-ti:v1.0
-
-# Se usar registry privado
-docker push seu-registry.com/metas-ti:v1.0
+docker run --rm -v metas_metas_db:/data -v "$PWD":/bkp alpine \
+  tar czf /bkp/metas_v1_$(date +%Y%m%d).tgz -C /data .
 ```
 
-### 3. Deploy no Swarm
+Confirme o nome do volume com `docker volume ls | grep metas`. Se a stack não se chama `metas`, o volume tem outro prefixo: ajuste aqui e mantenha o mesmo nome de stack no passo 4, senão a versão 2 sobe com volume vazio.
+
+A versão 1 rodava como root; a versão 2 roda como uid 1000. Ajuste o dono dos arquivos do volume:
 
 ```bash
-# Verifique se está em modo Swarm
-docker info | grep Swarm
-
-# Faça deploy da stack
-docker stack deploy -c docker-compose.yml metas
+docker run --rm -v metas_metas_db:/data alpine chown -R 1000:1000 /data
 ```
 
-### 4. Verificar deployment
+## 4. Atualizar a stack
 
-```bash
-# Ver status da stack
-docker stack ls
-docker stack services metas
-docker stack ps metas
+No Portainer: **Stacks → metas → Editor**. Substitua o conteúdo pelo de [docker-compose.prod.yml](docker-compose.prod.yml) e preencha em **Environment variables**:
 
-# Ver logs de um serviço
-docker service logs metas_metas-ti
+| Variável | Valor |
+|---|---|
+| `GLPI_DB_HOST`, `GLPI_DB_USER`, `GLPI_DB_PASSWORD` | acesso somente leitura ao MySQL do GLPI |
+| `GLPI_DB_NAME`, `GLPI_DB_PORT` | só se diferentes de `glpi` e `3306` |
+| `GLPI_URL` | endereço do GLPI, para os links dos chamados |
+| `SESSION_COOKIE_SECURE` | `1` se o acesso for por HTTPS |
+| `METAS_TAG` | opcional: fixa uma versão (ex.: `sha-abc1234`); padrão `latest` |
+| `ADMIN_PASSWORD` | opcional: só vale com banco vazio (não é o caso na migração) |
 
-# Escalar o serviço (aumentar replicas)
-docker service scale metas_metas-ti=3
-```
+Se o registry for privado, selecione-o na stack. Clique em **Update the stack** com *Re-pull image* ligado.
 
----
+Pela linha de comando, no manager: `docker stack deploy --with-registry-auth -c docker-compose.prod.yml metas`.
 
-## Opção 2: Deploy via Portainer (Web UI)
+O nó do Swarm precisa alcançar o MySQL do GLPI na porta 3306.
 
-### Passo 1: Acessar Portainer
+## 5. Migrar os dados da versão 1
 
-1. Acesse a interface Portainer (ex: `https://seu-servidor:9443`)
-2. Faça login com suas credenciais
-3. Selecione seu **Cluster / Environment** no lado esquerdo
+Com o serviço no ar, o log mostra o aviso de que há um `metas.db` da versão 1. O primeiro start já cria um `gestao_metas.db` vazio, por isso a migração usa `--substituir`.
 
-### Passo 2: Ir para Stacks
+1. Confira se os ids em [scripts/mapa_pessoas_v1.json](scripts/mapa_pessoas_v1.json) batem com o banco do servidor (o mapa foi montado a partir de uma cópia local).
+2. No Portainer, abra **Containers → metas_metas-ti… → Console** (usuário `app`) e rode:
 
-1. No menu lateral, clique em **Stacks**
-2. Clique no botão **+ Add Stack**
-
-### Passo 3: Criar nova Stack
-
-1. **Nome da Stack**: `metas` (sem espaços)
-2. **Build method**: Escolha uma das opções:
-   - **Upload**: Faça upload do `docker-compose.yml` deste diretório
-   - **Paste**: Cole o conteúdo do `docker-compose.yml` na caixa de texto
-
-### Passo 4: Configurar imagem
-
-Se ainda não construiu a imagem:
-
-#### Opção A: Build na hora (se o Dockerfile está no repositório)
-
-1. Na seção "Build image", ative a opção
-2. Coloque o nome: `metas-ti:latest`
-3. Aponte para o repositório Git ou faça upload do Dockerfile
-4. Configure os nós onde quer que build seja feito
-
-#### Opção B: Usar imagem pré-construída
-
-1. No `docker-compose.yml`, certifique-se que a imagem aponta para seu registry:
-   ```yaml
-   image: seu-usuario/metas-ti:v1.0
+   ```bash
+   python -m scripts.migrar_v1 --origem /app/data/metas.db --destino /app/data/gestao_metas.db --substituir
    ```
-2. A imagem será puxada do registry durante o deploy
 
-### Passo 5: Revisar e Deploy
+3. Reinicie o serviço para ele abrir o banco novo: **Services → metas_metas-ti → Update → Force update** (ou `docker service update --force metas_metas-ti`).
+4. Entre com um usuário da versão 1 (as senhas são as mesmas) e revise o relatório em `/app/data/legado/relatorio_migracao.txt`: metas "usando alvo padrão" e pesos.
 
-1. Revise as configurações:
-   - Volumes persistentes: ✓ (metas_db)
-   - Network: ✓ (metas-network overlay)
-   - Replicas: 2 (padrão)
-   - Porta: 5000 exposta
+O `metas.db` antigo nunca é alterado; uma cópia fica em `/app/data/legado/`.
 
-2. Clique em **Deploy the stack**
-
-### Passo 6: Monitorar Deployment
-
-1. Após deploy, você verá a stack listada
-2. Clique no nome `metas` para ver detalhes:
-   - **Services**: Ver containers em execução
-   - **Logs**: Real-time logs dos serviços
-   - **Inspect**: Ver configurações da stack
-
----
-
-## Passo 3: Validar o Aplicativo
-
-### Via CLI:
+## 6. Conferir
 
 ```bash
-# Obter IP/porta do serviço
-docker service ls
-docker service inspect metas_metas-ti
-
-# Testar endpoint
-curl http://seu-nó-ip:5000/
+docker service ps metas_metas-ti --no-trunc    # deve estar Running
+docker service logs metas_metas-ti --tail 50   # "Modo PRODUÇÃO (Gunicorn, 2 workers)"
 ```
 
-### Via Portainer:
+Abra `http://<nó>:5000`. Para testar o GLPI, no console do container: `flask --app wsgi glpi testar`.
 
-1. Na seção **Services**, localize `metas_metas-ti`
-2. Clique para ver detalhes
-3. Encontre o **Port** e **Published endpoints**
-4. Abra no navegador: `http://seu-ip:5000`
+## Atualizações seguintes
 
----
+Push no `main`, espere o Actions terminar e, no Portainer, **Stacks → metas → Update the stack** com *Re-pull image* ligado. Para voltar atrás, defina `METAS_TAG` com o `sha-…` anterior e atualize a stack.
 
-## Configurações Avançadas
+## Problemas comuns
 
-### Aumentar replicas
+| Sintoma | Causa provável |
+|---|---|
+| Tarefa rejeitada, "No such image" | registry não configurado no Portainer ou pacote privado sem credencial |
+| Container reinicia com erro de permissão em `/app/data` | faltou o `chown` do passo 3 |
+| "O destino já existe" na migração | faltou `--substituir` |
+| Dados antigos continuam aparecendo após migrar | faltou reiniciar o serviço (passo 5.3) |
+| Tarefa em *Pending* | veja [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 
-**Via CLI:**
-```bash
-docker service scale metas_metas-ti=4
-```
-
-**Via Portainer:**
-1. Vá em **Services** → `metas_metas-ti`
-2. Clique em **Update the service**
-3. Altere **Replicas** para o número desejado
-4. Clique **Update**
-
-### Atualizações de imagem
-
-**Via CLI:**
-```bash
-# Re-tag e push nova versão
-docker build -t seu-usuario/metas-ti:v1.1 .
-docker push seu-usuario/metas-ti:v1.1
-
-# Update service
-docker service update --image seu-usuario/metas-ti:v1.1 metas_metas-ti
-```
-
-**Via Portainer:**
-1. Vá em **Services** → `metas_metas-ti`
-2. Clique em **Update the service**
-3. Na seção de imagem, altere a tag
-4. Clique **Update**
-
-### Logs e Troubleshooting
-
-**Ver logs (CLI):**
-```bash
-docker service logs -f metas_metas-ti
-docker service logs -f metas_metas-ti --tail 100
-```
-
-**Verificar saúde dos containers:**
-```bash
-docker ps -a | grep metas
-docker inspect <container-id>
-```
-
----
-
-## Estrutura de Diretórios Esperada
-
-```
-metas/
-├── app.py                 # Aplicação Flask principal
-├── requirements.txt       # Dependências Python
-├── Dockerfile            # Configuração de build Docker
-├── docker-compose.yml    # Stack para Swarm
-├── .dockerignore         # Exclusões para build
-├── templates/
-│   └── index.html        # Template principal
-├── static/
-│   └── metas_ti.html     # UI estática
-└── data/                 # Volume para banco de dados (criado em runtime)
-    └── metas.db          # Banco SQLite persistente
-```
-
----
-
-## Troubleshooting
-
-### Container não inicia
-```bash
-docker service logs metas_metas-ti
-# Procure por erros de sintaxe Python ou import
-```
-
-### Dados não persistem
-- Verifique se volume `metas_db` está montado: `docker volume ls`
-- Confirme que `/app/data` tem permissões de escrita no container
-
-### Porta 5000 já em uso
-- Altere a porta no `docker-compose.yml`: `"8000:5000"`
-- Ou libere a porta no nó
-
-### Replicas em "pending"
-- Verifique disponibilidade de recursos nos nós workers
-- Veja com: `docker node ls` e `docker node inspect <node>`
-
----
-
-## Segurança para Produção
-
-Adicione ao `docker-compose.yml`:
-
-```yaml
-environment:
-  - FLASK_ENV=production
-  - FLASK_DEBUG=0
-```
-
-Considere adicionar:
-- **Reverse proxy (Nginx/Traefik)** na frente
-- **SSL/TLS** com certificados válidos
-- **Autenticação** na aplicação
-- **Rate limiting**
-- **Backup automático** do banco de dados
-
----
-
-## Próximos Passos
-
-1. ✅ Testar localmente: `docker-compose up`
-2. ✅ Build da imagem: `docker build -t metas-ti:v1 .`
-3. ✅ Push para registry (Docker Hub ou privado)
-4. ✅ Deploy no Swarm via Portainer
-5. ✅ Monitorar via Portainer dashboard
-6. ✅ Escalar conforme demanda
+Não aumente as réplicas: o banco é SQLite em volume local, só funciona com **uma réplica** e sempre no mesmo nó.

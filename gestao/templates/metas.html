@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Metas do ano{% endblock %}
+{% set editavel = usuario.pode_editar %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Metas do ano</h1>
+    <p>O que cada pessoa precisa atingir em {{ ano }} e quanto cada meta pesa na nota dela.</p>
+  </div>
+  <div class="filtros">
+    {{ ui.filtros(anos, ano, None, equipes, equipe_id, todas=False) }}
+    {% if equipe %}<a class="btn btn-sm" href="{{ url_for('metas.sugerir', ano=ano, equipe=equipe_id) }}">Sugerir alvos pelo histórico</a>{% endif %}
+  </div>
+</div>
+
+{% if not equipe %}
+<div class="card vazio">Cadastre uma <a href="{{ url_for('cadastros.equipes') }}">equipe</a> primeiro.</div>
+{% else %}
+
+{% if editavel %}
+<div class="card">
+  <h2>Adicionar meta</h2>
+  <form method="post" action="{{ url_for('metas.nova') }}" class="filtros">
+    {{ ui.csrf() }}
+    <input type="hidden" name="ano" value="{{ ano }}"><input type="hidden" name="equipe" value="{{ equipe_id }}">
+    <label>Indicador
+      <select name="indicador_id" required>
+        <option value="">Escolha…</option>
+        {% for i in indicadores %}
+          <option value="{{ i.id }}">{{ i.nome }} ({{ i.unidade }}){% if i.equipe and i.equipe_id != equipe_id %} — {{ i.equipe.nome }}{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Para
+      <select name="destino" required>
+        <option value="todos">Todos os membros ativos (uma meta para cada)</option>
+        <option value="equipe">A equipe (meta coletiva)</option>
+        {% for p in equipe.pessoas if p.ativo %}<option value="{{ p.id }}">{{ p.nome }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Alvo <input class="num" name="alvo" inputmode="decimal"></label>
+    <label>Peso <input class="curto" name="peso" value="1" inputmode="decimal"></label>
+    <label class="small" title="Média de {% for a, m in meses_base %}{{ MESES[m - 1] }}/{{ a }}{{ ', ' if not loop.last }}{% endfor %}: no GLPI para indicadores com métrica GLPI, senão os resultados lançados. Sem histórico, usa o alvo digitado.">
+      <input type="checkbox" name="pelo_historico" value="1"> Alvo de cada um pelo histórico + desafio</label>
+    <button class="btn btn-primario">Adicionar</button>
+  </form>
+  <p class="small muted" style="margin:8px 0 0">Com “pelo histórico”, o alvo de cada pessoa é a média dos últimos {{ meses_base|length }} meses
+    + {{ desafio }}% (quantidades) ou {{ fecha }}% do caminho até 100% (percentuais). O alvo digitado vale para quem não tem histórico.</p>
+  <p class="small muted" style="margin:8px 0 0">Indicador que não existe? Cadastre em
+    <a href="{{ url_for('cadastros.indicadores') }}">Indicadores</a>.</p>
+</div>
+{% endif %}
+
+{% if vazio %}
+<div class="card vazio">
+  <p>Nenhuma meta para {{ equipe.nome }} em {{ ano }}.</p>
+  {% if editavel and tem_ano_anterior %}
+  <form method="post" action="{{ url_for('metas.copiar') }}">
+    {{ ui.csrf() }}
+    <input type="hidden" name="ano" value="{{ ano }}"><input type="hidden" name="equipe" value="{{ equipe_id }}">
+    <button class="btn">Copiar metas de {{ ano - 1 }} para {{ ano }}</button>
+  </form>
+  {% endif %}
+</div>
+{% else %}
+<form method="post" action="{{ url_for('metas.salvar') }}">
+  {{ ui.csrf() }}
+  <input type="hidden" name="ano" value="{{ ano }}"><input type="hidden" name="equipe" value="{{ equipe_id }}">
+  <div class="card tabela-wrap">
+  <table>
+    <thead><tr><th>Indicador</th><th>Sentido</th><th class="num">Alvo</th><th class="num">Peso</th>
+      <th class="num">Peso na nota</th>{% if editavel %}<th class="num">Remover</th>{% endif %}</tr></thead>
+    {% for titulo, pessoa, metas in blocos %}
+    {% set soma = metas|sum(attribute='peso') %}
+    <tbody>
+      <tr class="grupo {{ 'inativo' if pessoa and not pessoa.ativo }}"><td colspan="6">{{ titulo }}
+        {% if pessoa and not pessoa.ativo %}(inativo){% endif %}
+        <span class="muted" style="font-weight:400">· {{ metas|length }} meta(s)
+          {% if pessoa %}<a href="{{ url_for('paineis.book', pessoa_id=pessoa.id, ano=ano) }}">ver book</a>{% endif %}</span></td></tr>
+      {% for m in metas %}
+      <tr class="{{ 'inativo' if not m.indicador.ativo }}">
+        <td>{{ m.indicador.nome }} <span class="muted small">({{ m.indicador.unidade }})</span>
+          {% if not m.indicador.ativo %}<span class="small muted">— indicador inativo</span>{% endif %}
+          <input type="hidden" name="meta_id" value="{{ m.id }}"></td>
+        <td class="small muted">{{ 'maior é melhor' if m.indicador.sentido == 'maior' else 'menor é melhor' }}</td>
+        <td class="num"><input class="num" name="alvo-{{ m.id }}" value="{{ m.alvo|valor_input }}" inputmode="decimal" {{ 'disabled' if not editavel }}></td>
+        <td class="num"><input class="curto" name="peso-{{ m.id }}" value="{{ m.peso|valor_input }}" inputmode="decimal" {{ 'disabled' if not editavel }}></td>
+        <td class="num">{{ (m.peso / soma)|pct if soma else '—' }}</td>
+        {% if editavel %}<td class="num"><input type="checkbox" name="remover-{{ m.id }}" value="1"
+          title="Remove a meta e todos os resultados lançados nela"></td>{% endif %}
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="small muted">Sem metas{% if pessoa %} individuais — fica fora do ranking{% endif %}.</td></tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  </div>
+  {% if editavel %}
+  <div class="acoes-fixas">
+    <button class="btn btn-primario" onclick="return !this.form.querySelector('[name^=remover-]:checked') || confirm('As metas marcadas serão removidas junto com os resultados lançados nelas. Continuar?')">Salvar alterações</button>
+    {# texto fixo, sem dados do usuário: seguro como JS inline #}
+    <span class="small muted">Metas coletivas aparecem no painel e no book, mas não entram na nota individual.</span>
+  </div>
+  {% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{
+  "_comentario": "Junção dos cadastros duplicados do banco v1. 'origem' = id do cadastro principal (equipe correta); 'copias' = cadastros duplicados cujos lançamentos são aproveitados só nos indicadores da equipe da pessoa. Cadastros v1 não listados aqui são descartados.",
+  "equipes": {
+    "n1": {"nome": "Suporte N1", "ordem": 1},
+    "field": {"nome": "Field", "ordem": 2},
+    "n2sis": {"nome": "N2 Sistemas", "ordem": 3},
+    "n2infra": {"nome": "N2 Infraestrutura", "ordem": 4},
+    "sub": {"nome": "Subgerência", "ordem": 5}
+  },
+  "pessoas": [
+    {"nome": "Antoniel Santos dos Santos", "cargo": "Analista de TI", "equipe": "n1", "origem": "p_1781027725818", "copias": ["p_1", "196"]},
+    {"nome": "Jamile", "cargo": "Técnico de Informática", "equipe": "n1", "origem": "p_1781027738592", "copias": ["p_6"]},
+    {"nome": "Lucas de Jesus da Silva", "cargo": "Estagiário", "equipe": "n1", "origem": "p_1781092621621", "copias": ["495"]},
+    {"nome": "Anderson Cleiton De Jesus Silva", "cargo": "Estagiário", "equipe": "n1", "origem": "p_1781092633411", "copias": ["904"]},
+    {"nome": "Anna", "cargo": "Estagiária", "equipe": "n1", "origem": "p_1781092642469", "copias": []},
+    {"nome": "Rafael Pimentel Dunda Silva", "cargo": "Estagiário", "equipe": "n1", "origem": "784", "copias": []},
+    {"nome": "Anderson Santos Silva", "cargo": "Técnico de Informática", "equipe": "field", "origem": "p_1781092587754", "copias": ["69"]},
+    {"nome": "Hebton Almeida Pereira", "cargo": "Técnico de Informática", "equipe": "field", "origem": "p_1781092594668", "copias": ["151"]},
+    {"nome": "Gerson Santos Oliveira dos Santos", "cargo": "Técnico de Informática", "equipe": "field", "origem": "p_1781092601069", "copias": ["p_7", "152"]},
+    {"nome": "Jorge Luis de Jesus Mendes", "cargo": "Analista de TI", "equipe": "n2sis", "origem": "p_1781092573868", "copias": ["p_3", "253"]},
+    {"nome": "Caio Lago dos Anjos", "cargo": "Técnico de Sistemas", "equipe": "n2sis", "origem": "p_1781092567466", "copias": ["286"]},
+    {"nome": "Leonardo Veloso", "cargo": "Técnico de Sistemas", "equipe": "n2sis", "origem": "p_1781092556376", "copias": ["491"]},
+    {"nome": "Vitor Souza dos Santos", "cargo": "Técnico de Sistemas", "equipe": "n2sis", "origem": "p_1781092561934", "copias": ["p_9", "492"]},
+    {"nome": "Alisson Viana Moreira", "cargo": "Analista de TI", "equipe": "n2infra", "origem": "p_1781092540942", "copias": ["p_2", "1180"]},
+    {"nome": "Gustavo", "cargo": "Técnico de Informática", "equipe": "n2infra", "origem": "p_1781092547685", "copias": ["p_8"]},
+    {"nome": "Miguel", "cargo": "Subgerente de TI", "equipe": "sub", "origem": "p_1781040234880", "copias": ["p_4"]}
+  ],
+  "papeis_usuarios": {"admin": "admin", "gestor": "gestor", "visualizador": "leitor"}
+}

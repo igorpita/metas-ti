@@ -5,7 +5,7 @@ set -e
 
 # Configurações
 REGISTRY="${1:-seu-usuario}"  # Docker Hub user ou URL do registry privado
-VERSION="${2:-v1.0}"
+VERSION="${2:-v2.0}"
 IMAGE_NAME="metas-ti"
 
 echo "🏗️  Building Docker image..."

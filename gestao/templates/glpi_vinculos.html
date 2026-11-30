@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% import '_macros.html' as ui with context %}
+{% block titulo %}Vínculos com o GLPI{% endblock %}
+{% set ed = usuario.pode_editar %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Vínculos com o GLPI</h1>
+    <p>Quem é quem no GLPI. Sem vínculo, a pessoa (ou a equipe) não recebe números da apuração.</p></div>
+  <a class="btn" href="{{ url_for('glpi.apuracao') }}">← Apuração</a>
+</div>
+{% if not configurada %}
+  <div class="flash flash-aviso">GLPI não configurado. Os vínculos podem ser vistos, mas a lista de usuários e grupos do GLPI não está disponível.</div>
+{% elif erro %}
+  <div class="flash flash-erro">{{ erro }}</div>
+{% endif %}
+
+<form method="post">
+  {{ ui.csrf() }}
+  <div class="grid grid-2">
+  <div class="card tabela-wrap">
+    <h2>Pessoas → usuário do GLPI</h2>
+    <p class="small muted" style="margin-top:-4px">
+      {% if todos %}Mostrando todos os usuários do GLPI. <a href="{{ url_for('glpi.vinculos') }}">Só técnicos</a>
+      {% else %}Mostrando quem foi técnico atribuído nos últimos 6 meses.
+        <a href="{{ url_for('glpi.vinculos', todos=1) }}">Mostrar todos os usuários</a>{% endif %}</p>
+    <table>
+      <thead><tr><th>Pessoa</th><th>Usuário no GLPI</th></tr></thead>
+      {% for p in pessoas %}{% set sug = sugestoes.get(p.id) %}{% set atual = p.glpi_usuario_id or sug %}
+      <tr class="{{ 'inativo' if not p.ativo }}">
+        <td>{{ p.nome }}<div class="small muted">{{ p.equipe.nome }}</div></td>
+        <td>
+          {% if usuarios %}
+          <select name="usuario-{{ p.id }}" {{ 'disabled' if not ed }} class="{{ 'alterado' if sug }}">
+            <option value="">— sem vínculo —</option>
+            {% for u in usuarios if u.is_active or u.id == p.glpi_usuario_id %}
+              <option value="{{ u.id }}" {{ 'selected' if u.id == atual }}>{{ u.nome }} ({{ u.name }})</option>
+            {% endfor %}
+          </select>
+          {% if sug %}<div class="small cor-atencao">sugestão pelo nome. Confira e salve.</div>{% endif %}
+          {% else %}
+          <input class="num" name="usuario-{{ p.id }}" value="{{ p.glpi_usuario_id or '' }}" placeholder="id" {{ 'disabled' if not ed }}>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <div class="card tabela-wrap">
+    <h2>Equipes → grupos do GLPI</h2>
+    <p class="small muted" style="margin-top:-4px">Usados no backlog vencido da equipe.
+      Ctrl+clique para marcar mais de um.</p>
+    <table>
+      {% for e in equipes %}
+      <tr>
+        <td style="width:35%">{{ e.nome }}</td>
+        <td>
+          <input type="hidden" name="grupos-presentes-{{ e.id }}" value="1">
+          {% if grupos %}
+          <select name="grupos-{{ e.id }}" multiple size="5" style="width:100%" {{ 'disabled' if not ed }}>
+            {% for gp in grupos %}<option value="{{ gp.id }}" {{ 'selected' if gp.id in e.grupos_glpi }}>{{ gp.completename }}</option>{% endfor %}
+          </select>
+          {% else %}
+          <input name="grupos-{{ e.id }}" value="{{ e.glpi_grupos or '' }}" placeholder="ids separados por vírgula" {{ 'disabled' if not ed }}>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  </div>
+  {% if ed %}<div class="acoes-fixas"><button class="btn btn-primario">Salvar vínculos</button></div>{% endif %}
+</form>
+{% endblock %}
