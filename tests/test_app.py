@@ -1,5 +1,7 @@
 """Fluxo completo pela interface: cadastro -> metas -> lançamento -> ranking -> book."""
+import io
 import re
+import sqlite3
 
 import pytest
 
@@ -151,3 +153,66 @@ def test_admin_nao_remove_proprio_acesso(app, cliente):
 def test_backup(cliente):
     r = cliente.get('/usuarios/backup')
     assert r.status_code == 200 and r.data[:15] == b'SQLite format 3'
+
+
+def _restaurar(cliente, conteudo, confirmacao='RESTAURAR'):
+    return cliente.post('/usuarios/restaurar', content_type='multipart/form-data', follow_redirects=True, data={
+        '_csrf': cliente.token, 'confirmacao': confirmacao, 'arquivo': (io.BytesIO(conteudo), 'backup.db')})
+
+
+def test_restaurar_volta_ao_estado_do_backup(app, cliente, tmp_path):
+    t = cliente.token
+    cliente.post('/cadastros/equipes/salvar', data={'_csrf': t, 'nome': 'Antes', 'ordem': 1})
+    backup = cliente.get('/usuarios/backup').data
+    cliente.post('/cadastros/equipes/salvar', data={'_csrf': t, 'nome': 'Depois', 'ordem': 2})
+    cliente.post('/usuarios/salvar', data={'_csrf': t, 'nome': 'Novo', 'username': 'novo',
+                                           'papel': 'gestor', 'senha': 'senha-nova-1', 'ativo': '1'})
+
+    r = _restaurar(cliente, backup)
+    assert 'Banco restaurado' in r.get_data(as_text=True)
+    with app.app_context():
+        assert [e.nome for e in Equipe.query.all()] == ['Antes']
+        assert Usuario.query.filter_by(username='novo').first() is None
+    # O banco anterior foi guardado, e a sessão foi encerrada (os usuários agora são os do backup).
+    copias = list((tmp_path / 'backups').glob('antes_restauracao_*.db'))
+    assert len(copias) == 1
+    con = sqlite3.connect(copias[0])
+    assert {n for (n,) in con.execute('SELECT nome FROM equipes')} == {'Antes', 'Depois'}
+    con.close()
+    assert cliente.get('/usuarios/').status_code == 302
+    assert _login(cliente).status_code == 302
+
+
+def test_restaurar_rejeita_arquivo_invalido(app, cliente, tmp_path):
+    t = cliente.token
+    cliente.post('/cadastros/equipes/salvar', data={'_csrf': t, 'nome': 'Fica', 'ordem': 1})
+    backup = cliente.get('/usuarios/backup').data
+
+    assert 'não é um banco SQLite' in _restaurar(cliente, b'qualquer coisa').get_data(as_text=True)
+    assert 'digite RESTAURAR' in _restaurar(cliente, backup, confirmacao='sim').get_data(as_text=True)
+
+    # Outro banco SQLite qualquer, e um backup sem administrador ativo.
+    def banco(sql):
+        caminho = tmp_path / 'outro.db'
+        caminho.write_bytes(backup if sql.startswith('UPDATE') else b'')
+        con = sqlite3.connect(caminho)
+        con.execute(sql)
+        con.commit()
+        con.close()
+        return caminho.read_bytes()
+
+    assert 'não é um backup deste sistema' in _restaurar(cliente, banco('CREATE TABLE x (a)')).get_data(as_text=True)
+    assert 'nenhum administrador' in _restaurar(cliente, banco('UPDATE usuarios SET ativo = 0')).get_data(as_text=True)
+
+    with app.app_context():
+        assert [e.nome for e in Equipe.query.all()] == ['Fica']
+    assert not (tmp_path / 'backups').exists()
+
+
+def test_restaurar_so_para_admin(app, cliente):
+    cliente.post('/usuarios/salvar', data={'_csrf': cliente.token, 'nome': 'Gestor', 'username': 'gestor',
+                                           'papel': 'gestor', 'senha': 'senha-gestor', 'ativo': '1'})
+    c = app.test_client()
+    _login(c, 'gestor', 'senha-gestor')
+    c.token = _csrf(c, '/')
+    assert _restaurar(c, b'x').status_code == 403

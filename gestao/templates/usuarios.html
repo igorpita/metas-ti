@@ -15,7 +15,6 @@
 <div class="cabecalho">
   <div><h1>Usuários</h1>
     <p><strong>Gestor</strong> lança resultados e edita metas e cadastros. <strong>Somente leitura</strong> só consulta. <strong>Administrador</strong> também gerencia usuários.</p></div>
-  <a class="btn" href="{{ url_for('usuarios.backup') }}">Baixar backup do banco</a>
 </div>
 <div class="card tabela-wrap">
 <table>
@@ -33,4 +32,25 @@
   <form id="f-{{ u.id }}" method="post" action="{{ url_for('usuarios.salvar') }}">{{ ui.csrf() }}<input type="hidden" name="id" value="{{ u.id }}"></form>
 {% endfor %}
 <form id="f-novo" method="post" action="{{ url_for('usuarios.salvar') }}">{{ ui.csrf() }}</form>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="muted">Baixa uma cópia completa do banco: cadastros, metas, lançamentos e usuários.</p>
+    <a class="btn" href="{{ url_for('usuarios.backup') }}">Baixar backup do banco</a>
+  </div>
+  <div class="card">
+    <h2>Restaurar</h2>
+    <p class="muted">Substitui <strong>todo</strong> o banco pelo arquivo enviado, inclusive usuários e senhas.
+      O banco atual é guardado antes no servidor, na pasta <code>backups</code>. Ao terminar, você precisa entrar de novo.</p>
+    <form method="post" action="{{ url_for('usuarios.restaurar') }}" enctype="multipart/form-data" class="filtros">
+      {{ ui.csrf() }}
+      <label>Arquivo de backup (.db, até {{ limite_mb }} MB)
+        <input type="file" name="arquivo" accept=".db,.sqlite,.sqlite3" required></label>
+      <label>Digite {{ confirmacao }} para confirmar
+        <input name="confirmacao" class="num" autocomplete="off" required pattern="[Rr][Ee][Ss][Tt][Aa][Uu][Rr][Aa][Rr]"></label>
+      <button class="btn btn-perigo" data-confirmar="Substituir todo o banco pelo arquivo enviado?">Restaurar banco</button>
+    </form>
+  </div>
+</div>
 {% endblock %}

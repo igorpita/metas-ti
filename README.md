@@ -56,7 +56,7 @@ gestao/
   servicos.py      consultas ao banco + aplicação das regras
   seguranca.py     login, CSRF, perfis (admin / gestor / somente leitura)
   glpi/            apuracao.py (métricas, puras) + fonte.py (leitura do MySQL do GLPI)
-  views/           painel+ranking+book, lançamentos, metas, cadastros, apuração GLPI, usuários+backup
+  views/           painel+ranking+book, lançamentos, metas, cadastros, apuração GLPI, usuários+backup/restauração
   templates/       HTML renderizado no servidor (Jinja)
   static/          app.css, lancamentos.js
 scripts/migrar_v1.py   migração única do banco da versão 1
@@ -86,7 +86,11 @@ docker compose up --build                         # desenvolvimento
 
 Produção (Swarm / Portainer): cada push no `main` publica a imagem `ghcr.io/igorpita/metas-ti` pelo GitHub Actions, e a stack usa [docker-compose.prod.yml](docker-compose.prod.yml). Passo a passo em [DEPLOY_PORTAINER.md](DEPLOY_PORTAINER.md).
 
-SQLite exige **uma réplica só**. Backup: menu *Usuários → Baixar backup do banco* (admin), ou copie `gestao_metas.db` do volume.
+SQLite exige **uma réplica só**. Backup e restauração: menu *Usuários* (admin).
+
+- **Baixar backup do banco** gera uma cópia completa (`.db`).
+- **Restaurar** substitui todo o banco pelo arquivo enviado, inclusive usuários e senhas, e encerra a sessão. O banco anterior fica guardado em `data/backups/` (as 5 cópias mais recentes).
+- Serve também para levar ao servidor um banco preparado em outra máquina, por exemplo o `gestao_metas.db` gerado localmente pela migração da versão 1.
 
 ## Migração da versão 1
 
